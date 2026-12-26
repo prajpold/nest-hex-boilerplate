@@ -10,7 +10,6 @@ import { User } from "@modules/users/domain/models/user.aggregate";
 import { type UserRepository } from "@modules/users/domain/ports/user.repository";
 import { Email } from "@modules/users/domain/value-objects/email.vo";
 import { HashedPassword } from "@modules/users/domain/value-objects/hashed-password.vo";
-import { UserId } from "@modules/users/domain/value-objects/user-id.vo";
 import { PASSWORD_HASHER, USER_REPOSITORY } from "@modules/users/users.tokens";
 
 @CommandHandler(RegisterUserCommand)
@@ -22,7 +21,7 @@ export class RegisterUserHandler implements ICommandHandler<RegisterUserCommand>
     private readonly publisher: EventPublisher,
   ) {}
 
-  async execute(command: RegisterUserCommand): Promise<UserId> {
+  async execute(command: RegisterUserCommand): Promise<string> {
     const email = Email.create(command.email);
 
     const existing = await this.userRepository.findByEmail(email);
@@ -39,6 +38,6 @@ export class RegisterUserHandler implements ICommandHandler<RegisterUserCommand>
     await this.roleAssigner.assignDefaultRole(user.userId.toString());
     user.commit();
 
-    return user.userId;
+    return user.userId.toString();
   }
 }

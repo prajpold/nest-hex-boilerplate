@@ -82,12 +82,9 @@ export async function createTestApp({ override }: TestAppOptions = {}): Promise<
 
   const createUser = async (email: string, roleName?: string): Promise<TestUser> => {
     const password = "password123";
-    await http().post("/api/users").send({ email, password }).expect(201);
+    const registration = await http().post("/api/users").send({ email, password }).expect(201);
+    const id: string = registration.body.data.id;
 
-    const [{ id }]: { id: string }[] = await dataSource.query(
-      `SELECT "id" FROM "users" WHERE "email" = $1`,
-      [email],
-    );
     if (roleName) {
       await grantRole(id, roleName);
     }

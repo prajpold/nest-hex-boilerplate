@@ -1,3 +1,4 @@
+import { version as uuidVersion } from "uuid";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { TestApp, TestUser, createTestApp } from "./support/test-app";
@@ -44,5 +45,52 @@ describe("Users (e2e)", () => {
       await get("/api/users", viewer).expect(200);
       await get(`/api/users/${newUser.id}`, viewer).expect(200);
     });
+  });
+
+  describe("registration", () => {
+    it("returns the id as a UUID v7 string", async () => {
+      const response = await testApp
+        .http()
+        .post("/api/users")
+        .send({ email: "string-id@example.com", password: "password123" })
+        .expect(201);
+
+      expect(uuidVersion(response.body.data.id)).toBe(7);
+    });
+  });
+
+  describe("reading a user", () => {
+    it.each(["invalid", "b1749282-e594-4e24-8d8e-8f3bce5ad5d4"])(
+      "returns 400 for the id %s",
+      async (id) => {
+        await get(`/api/users/${id}`, viewer).expect(400);
+      },
+    );
+
+    it("returns 404 for an unknown id", async () => {
+      await get("/api/users/0198a7d7-51c9-7000-8000-000000000000", viewer).expect(404);
+    });
+  });
+
+  describe("pagination", () => {
+    it("uses page 1 and limit 20 by default", async () => {
+      const { body } = await get("/api/users", viewer).expect(200);
+
+      expect(body.meta).toMatchObject({ page: 1, limit: 20 });
+    });
+
+    it("returns the requested page", async () => {
+      const { body } = await get("/api/users?page=2&limit=1", viewer).expect(200);
+
+      expect(body.data).toHaveLength(1);
+      expect(body.meta).toMatchObject({ page: 2, limit: 1 });
+    });
+
+    it.each(["limit=0", "limit=101", "page=abc", "page=0", "page=1.5", "page=1e30"])(
+      "returns 400 for %s",
+      async (query) => {
+        await get(`/api/users?${query}`, viewer).expect(400);
+      },
+    );
   });
 });

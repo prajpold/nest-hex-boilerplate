@@ -1,6 +1,15 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from "@nestjs/common";
 import { CommandBus, QueryBus } from "@nestjs/cqrs";
-import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 
 import { RequirePermissions } from "@modules/permissions/infrastructure/http/decorators/require-permissions.decorator";
 import { RegisterUserCommand } from "@modules/users/application/commands/register-user/register-user.command";
@@ -12,6 +21,7 @@ import {
   ApiPaginatedResponse,
 } from "@shared/infrastructure/http/decorators/api-envelope.decorator";
 import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
+import { PaginationQueryDto } from "@shared/infrastructure/http/dto/pagination.query.dto";
 import { PaginatedResult, PaginationParams } from "@shared/kernel/pagination";
 
 import { RegisterUserRequestDto } from "./dto/register-user.request.dto";
@@ -47,10 +57,11 @@ export class UsersController {
   @ApiOperation({ summary: "Get user by id" })
   @ApiParam({ name: "id", description: "User UUID v7", format: "uuid" })
   @ApiDataResponse(UserResponseDto, { description: "User data" })
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, "The id is not a UUID v7")
   @ApiErrorResponse(HttpStatus.UNAUTHORIZED, "Missing or invalid access token")
   @ApiErrorResponse(HttpStatus.FORBIDDEN, "Missing permission users:read")
   @ApiErrorResponse(HttpStatus.NOT_FOUND, "User not found")
-  getOne(@Param("id") id: string): Promise<UserResponseDto> {
+  getOne(@Param("id", new ParseUUIDPipe({ version: "7" })) id: string): Promise<UserResponseDto> {
     return this.queryBus.execute(new GetUserByIdQuery(id));
   }
 
@@ -58,19 +69,11 @@ export class UsersController {
   @Get()
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get paginated list of users" })
-  @ApiQuery({ name: "page", required: false, type: Number, minimum: 1, example: 1 })
-  @ApiQuery({ name: "limit", required: false, type: Number, minimum: 1, example: 20 })
   @ApiPaginatedResponse(UserResponseDto, { description: "Paginated users data" })
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, "Invalid page or limit")
   @ApiErrorResponse(HttpStatus.UNAUTHORIZED, "Missing or invalid access token")
   @ApiErrorResponse(HttpStatus.FORBIDDEN, "Missing permission users:read")
-  list(
-    @Query("page") page?: string,
-    @Query("limit") limit?: string,
-  ): Promise<PaginatedResult<UserResponseDto>> {
-    const params = new PaginationParams(
-      page ? parseInt(page, 10) : undefined,
-      limit ? parseInt(limit, 10) : undefined,
-    );
-    return this.queryBus.execute(new ListUsersQuery(params));
+  list(@Query() { page, limit }: PaginationQueryDto): Promise<PaginatedResult<UserResponseDto>> {
+    return this.queryBus.execute(new ListUsersQuery(new PaginationParams(page, limit)));
   }
 }

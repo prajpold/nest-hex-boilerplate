@@ -20,7 +20,7 @@ Checklist for adding a new bounded context to this boilerplate. Use `src/modules
 - [ ] `commands/<use-case>/` — `*.command.ts` (plain data) + `*.handler.ts` (`@CommandHandler`, injects ports via their `Symbol` token, orchestrates: validate/fetch → call a method on the aggregate → persist → `.commit()` for events). Keep handlers thin — logic belongs in the aggregate.
 - [ ] `queries/<use-case>/` — `*.query.ts` + `*.handler.ts` (`@QueryHandler`). Returns a DTO (`application/dto/`), never the raw aggregate.
 - [ ] `ports/` — any _outbound_ ports needed only by this module's use cases (e.g. a hasher, a notifier) that don't belong in `domain/` because they're pure infrastructure concerns, not part of the domain's contract.
-- [ ] For paginated queries, return a `PaginatedResult<T>` via `buildPaginatedResult()` from `@shared/kernel/pagination`.
+- [ ] For paginated queries, return a `PaginatedResult<T>` via `buildPaginatedResult()` from `@shared/kernel/pagination`. The controller reads `page` and `limit` with `PaginationQueryDto` from `@shared/infrastructure/http/dto/pagination.query.dto`, which validates them.
 
 ## 3. Infrastructure (`infrastructure/`)
 
