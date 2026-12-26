@@ -1,6 +1,7 @@
 import { EventPublisher } from "@nestjs/cqrs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { RoleAssignerPort } from "@modules/permissions/domain/ports/role-assigner.port";
 import { PasswordHasherPort } from "@modules/users/application/ports/password-hasher.port";
 import { UserAlreadyExistsError } from "@modules/users/domain/errors/user-already-exists.error";
 import { User } from "@modules/users/domain/models/user.aggregate";
@@ -38,6 +39,10 @@ describe("RegisterUserHandler", () => {
       compare: vi.fn(),
     };
 
+    const roleAssigner = {
+      assignDefaultRole: vi.fn().mockResolvedValue(undefined),
+    };
+
     const publisher = {
       mergeObjectContext: vi.fn((user: User) => user),
     };
@@ -45,6 +50,7 @@ describe("RegisterUserHandler", () => {
     handler = new RegisterUserHandler(
       userRepository,
       passwordHasher,
+      roleAssigner as unknown as RoleAssignerPort,
       publisher as unknown as EventPublisher,
     );
   });

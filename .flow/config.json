@@ -1,0 +1,5 @@
+{
+  "tools": { "node": "24.18.0" },
+  "setup_cmd": "npm ci",
+  "test_cmd": "npm run lint && npm test && npm run build"
+}
