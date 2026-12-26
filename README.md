@@ -119,7 +119,7 @@ npm run seed:run
 npm run start:dev
 ```
 
-The API is available at `http://localhost:3000`. Swagger docs (non-production only) at `http://localhost:3000/api/docs`. Adminer at `http://localhost:8080` — use `postgres` (the Compose service name, not `localhost`) as the server host.
+The API is available at `http://localhost:3000`. All routes except the health check are under the prefix from `API_PREFIX`, by default `api`. For example, log in with `POST http://localhost:3000/api/auth/login`. Swagger docs (non-production only) are at `http://localhost:3000/api/docs`. Adminer at `http://localhost:8080` — use `postgres` (the Compose service name, not `localhost`) as the server host.
 
 To run the full stack (including the app) in Docker instead: `docker-compose up --build`.
 
@@ -144,24 +144,26 @@ To run the full stack (including the app) in Docker instead: `docker-compose up 
 
 ## API Overview
 
+The paths below use the default `API_PREFIX`.
+
 **Auth**
 
-- `POST /auth/login` — public. Returns `{ accessToken, refreshToken }`.
+- `POST /api/auth/login` — public. Returns `{ accessToken, refreshToken }`.
 
 **Users**
 
-- `POST /users` — public. Registers a user; automatically assigned the default `viewer` role.
-- `GET /users/:id` — requires `users:read` permission.
-- `GET /users?page=&limit=` — requires `users:read` permission. Paginated.
+- `POST /api/users` — public. Registers a user; automatically assigned the default `viewer` role.
+- `GET /api/users/:id` — requires `users:read` permission.
+- `GET /api/users?page=&limit=` — requires `users:read` permission. Paginated.
 
 **Health**
 
 - `GET /health` — public. Checks database connectivity.
-- `GET /` — requires a valid JWT; returns `Hello World!`.
+- `GET /api` — requires a valid JWT; returns `Hello World!`.
 
 **Response shapes**
 
-`POST /auth/login` and `POST /users` return a `{ "data": ... }` envelope. `GET /users` returns `{ "data": [...], "meta": { "page", "limit", "totalItems", "totalPages" } }`. `GET /users/:id` returns the user DTO directly, and `GET /health` returns Nest Terminus's health-check payload.
+`POST /api/auth/login` and `POST /api/users` return a `{ "data": ... }` envelope. `GET /api/users` returns `{ "data": [...], "meta": { "page", "limit", "totalItems", "totalPages" } }`. `GET /api/users/:id` returns the user DTO directly, and `GET /health` returns Nest Terminus's health-check payload.
 
 Errors are returned as `application/problem+json` in a flat Problem Details-like shape:
 
@@ -171,12 +173,13 @@ Errors are returned as `application/problem+json` in a flat Problem Details-like
   "title": "UserAlreadyExistsError",
   "status": 400,
   "detail": "...",
-  "instance": "/users"
+  "instance": "/api/users"
 }
 ```
 
 ## Working with the Database
 
+- The e2e tests delete all users and refresh tokens of the configured database. Run them on a separate, migrated database, for example with `DB_NAME=nest_hex_boilerplate_test`.
 - **Never** use `synchronize: true`. All schema changes go through migrations.
 - TypeORM discovers entities and migrations through glob patterns configured in `data-source.ts` and `typeorm.config.ts`.
 - Generate a migration after changing an entity:
