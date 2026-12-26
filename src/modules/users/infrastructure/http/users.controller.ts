@@ -14,15 +14,15 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 
-import { Public } from "@modules/auth/infrastructure/http/decorators/public.decorator";
 import { RequirePermissions } from "@modules/permissions/infrastructure/http/decorators/require-permissions.decorator";
 import { RegisterUserCommand } from "@modules/users/application/commands/register-user/register-user.command";
-import { UserDto } from "@modules/users/application/dto/user.dto";
 import { GetUserByIdQuery } from "@modules/users/application/queries/get-user-by-id/get-user-by-id.query";
 import { ListUsersQuery } from "@modules/users/application/queries/list-users/list-users.query";
+import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
 import { PaginationParams } from "@shared/kernel/pagination";
 
 import { RegisterUserRequestDto } from "./dto/register-user.request.dto";
+import { UserResponseDto } from "./dto/user.response.dto";
 
 @ApiTags("users")
 @Controller("users")
@@ -51,7 +51,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get user by id" })
   @ApiParam({ name: "id", description: "User UUID v7", format: "uuid" })
-  @ApiOkResponse({ description: "User data", type: UserDto })
+  @ApiOkResponse({ description: "User data", type: UserResponseDto })
   @ApiUnauthorizedResponse({ description: "Missing or invalid access token" })
   @ApiNotFoundResponse({ description: "User not found" })
   getOne(@Param("id") id: string) {

@@ -10,8 +10,8 @@ import {
 } from "@nestjs/swagger";
 
 import { LoginCommand } from "@modules/auth/application/commands/login/login.command";
+import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
 
-import { Public } from "./decorators/public.decorator";
 import { LoginRequestDto } from "./dto/login.request.dto";
 
 @ApiTags("auth")

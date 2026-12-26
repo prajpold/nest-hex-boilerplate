@@ -1,7 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from "@nestjs/terminus";
 
-import { Public } from "@modules/auth/infrastructure/http/decorators/public.decorator";
+import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
 
 @Public()
 @Controller()
