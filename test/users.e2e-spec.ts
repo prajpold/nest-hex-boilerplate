@@ -11,6 +11,14 @@ describe("Users (e2e)", () => {
   const get = (path: string, user: TestUser) =>
     testApp.http().get(path).auth(user.accessToken, { type: "bearer" });
 
+  const countUsers = async (email: string): Promise<number> => {
+    const rows: unknown[] = await testApp.dataSource.query(
+      `SELECT 1 FROM "users" WHERE "email" = $1`,
+      [email],
+    );
+    return rows.length;
+  };
+
   beforeAll(async () => {
     testApp = await createTestApp();
     [newUser, viewer] = await Promise.all([
@@ -56,6 +64,36 @@ describe("Users (e2e)", () => {
         .expect(201);
 
       expect(uuidVersion(response.body.data.id)).toBe(7);
+    });
+
+    it("stores no user when the default role is missing", async () => {
+      const email = "no-role@example.com";
+      const rename = (from: string, to: string) =>
+        testApp.dataSource.query(`UPDATE "roles" SET "name" = $2 WHERE "name" = $1`, [from, to]);
+
+      await rename("user", "renamed");
+      try {
+        await testApp
+          .http()
+          .post("/api/users")
+          .send({ email, password: "password123" })
+          .expect(500);
+      } finally {
+        await rename("renamed", "user");
+      }
+
+      expect(await countUsers(email)).toBe(0);
+    });
+
+    it("accepts only one of two parallel registrations of one email", async () => {
+      const email = "parallel@example.com";
+      const register = () =>
+        testApp.http().post("/api/users").send({ email, password: "password123" });
+
+      const responses = await Promise.all([register(), register()]);
+
+      expect(responses.map(({ status }) => status).sort((a, b) => a - b)).toEqual([201, 409]);
+      expect(await countUsers(email)).toBe(1);
     });
   });
 

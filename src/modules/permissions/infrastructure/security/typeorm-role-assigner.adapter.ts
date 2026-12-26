@@ -1,27 +1,24 @@
 import { Injectable } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository } from "typeorm";
 
 import { RoleAssignerPort } from "@modules/permissions/domain/ports/role-assigner.port";
 import { RoleOrmEntity } from "@modules/permissions/infrastructure/persistence/typeorm/role.orm-entity";
+import { TypeOrmTransactionRunner } from "@shared/infrastructure/database/typeorm-transaction-runner.adapter";
 
 const DEFAULT_ROLE_NAME = "user";
 
 @Injectable()
 export class TypeOrmRoleAssigner implements RoleAssignerPort {
-  constructor(
-    @InjectRepository(RoleOrmEntity) private readonly roleRepo: Repository<RoleOrmEntity>,
-    private readonly dataSource: DataSource,
-  ) {}
+  constructor(private readonly transactionRunner: TypeOrmTransactionRunner) {}
 
   async assignDefaultRole(userId: string): Promise<void> {
-    const defaultRole = await this.roleRepo.findOne({ where: { name: DEFAULT_ROLE_NAME } });
+    const { manager } = this.transactionRunner;
+    const defaultRole = await manager.findOneBy(RoleOrmEntity, { name: DEFAULT_ROLE_NAME });
 
     if (!defaultRole) {
       throw new Error(`Default role "${DEFAULT_ROLE_NAME}" not found — did you run seeds?`);
     }
 
-    await this.dataSource
+    await manager
       .createQueryBuilder()
       .insert()
       .into("user_roles")

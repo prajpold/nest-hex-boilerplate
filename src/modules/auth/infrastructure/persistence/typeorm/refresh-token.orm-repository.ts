@@ -1,17 +1,18 @@
 import { Injectable } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
 import { MoreThan, Repository } from "typeorm";
 
 import { RefreshTokenRepository } from "@modules/auth/domain/ports/refresh-token.repository";
+import { TypeOrmTransactionRunner } from "@shared/infrastructure/database/typeorm-transaction-runner.adapter";
 
 import { RefreshTokenOrmEntity } from "./refresh-token.orm-entity";
 
 @Injectable()
 export class RefreshTokenTypeOrmRepository implements RefreshTokenRepository {
-  constructor(
-    @InjectRepository(RefreshTokenOrmEntity)
-    private readonly repo: Repository<RefreshTokenOrmEntity>,
-  ) {}
+  constructor(private readonly transactionRunner: TypeOrmTransactionRunner) {}
+
+  private get repo(): Repository<RefreshTokenOrmEntity> {
+    return this.transactionRunner.manager.getRepository(RefreshTokenOrmEntity);
+  }
 
   async store(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
     await this.repo.save({ userId, tokenHash, expiresAt, revoked: false });

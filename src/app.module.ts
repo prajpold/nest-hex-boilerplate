@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
+import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
-import { TypeOrmModule } from "@nestjs/typeorm";
 
 import { AuthModule } from "@modules/auth/auth.module";
 import { JwtAuthGuard } from "@modules/auth/infrastructure/http/guards/jwt-auth.guard";
@@ -12,7 +11,7 @@ import appConfig from "@shared/config/app.config";
 import authConfig from "@shared/config/auth.config";
 import databaseConfig from "@shared/config/database.config";
 import { validateEnv } from "@shared/config/env.validation";
-import { buildTypeOrmOptions } from "@shared/infrastructure/database/typeorm.config";
+import { DatabaseModule } from "@shared/infrastructure/database/database.module";
 import { HealthModule } from "@shared/infrastructure/health/health.module";
 
 import { AppController } from "./app.controller";
@@ -31,10 +30,7 @@ import { AppService } from "./app.service";
         abortEarly: false,
       },
     }),
-    TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => buildTypeOrmOptions(configService),
-    }),
+    DatabaseModule,
     HealthModule,
   ],
   controllers: [AppController],

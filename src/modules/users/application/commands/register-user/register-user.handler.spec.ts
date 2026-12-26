@@ -8,6 +8,7 @@ import { User } from "@modules/users/domain/models/user.aggregate";
 import { UserRepository } from "@modules/users/domain/ports/user.repository";
 import { Email } from "@modules/users/domain/value-objects/email.vo";
 import { HashedPassword } from "@modules/users/domain/value-objects/hashed-password.vo";
+import { TransactionRunner } from "@shared/application/ports/transaction-runner.port";
 
 import { RegisterUserCommand } from "./register-user.command";
 import { RegisterUserHandler } from "./register-user.handler";
@@ -18,6 +19,8 @@ describe("RegisterUserHandler", () => {
   let passwordHasher: PasswordHasherPort;
   let saveMock: ReturnType<typeof vi.fn<(user: User) => Promise<void>>>;
   let findByEmailMock: ReturnType<typeof vi.fn<(email: Email) => Promise<User | null>>>;
+  let assignDefaultRoleMock: ReturnType<typeof vi.fn<(userId: string) => Promise<void>>>;
+  let steps: string[];
   let hashMock: ReturnType<typeof vi.fn<(plainPassword: string) => Promise<string>>>;
 
   beforeEach(() => {
@@ -39,18 +42,31 @@ describe("RegisterUserHandler", () => {
       compare: vi.fn(),
     };
 
-    const roleAssigner = {
-      assignDefaultRole: vi.fn().mockResolvedValue(undefined),
+    steps = [];
+    assignDefaultRoleMock = vi
+      .fn<(userId: string) => Promise<void>>()
+      .mockImplementation(async () => void steps.push("role assigned"));
+
+    const transactionRunner: TransactionRunner = {
+      run: async (work) => {
+        const result = await work();
+        steps.push("committed");
+        return result;
+      },
     };
 
     const publisher = {
-      mergeObjectContext: vi.fn((user: User) => user),
+      mergeObjectContext: vi.fn((user: User) => {
+        user.publishAll = (events) => void steps.push(...events.map((e) => e.constructor.name));
+        return user;
+      }),
     };
 
     handler = new RegisterUserHandler(
       userRepository,
       passwordHasher,
-      roleAssigner as unknown as RoleAssignerPort,
+      { assignDefaultRole: assignDefaultRoleMock } satisfies RoleAssignerPort,
+      transactionRunner,
       publisher as unknown as EventPublisher,
     );
   });
@@ -60,9 +76,25 @@ describe("RegisterUserHandler", () => {
 
     const userId = await handler.execute(command);
 
-    expect(userId).toBeDefined();
+    expect(userId).toBeTypeOf("string");
     expect(hashMock).toHaveBeenCalledWith("password123");
     expect(saveMock).toHaveBeenCalledOnce();
+  });
+
+  it("publishes the event only after the transaction is committed", async () => {
+    await handler.execute(new RegisterUserCommand("new@example.com", "password123"));
+
+    expect(steps).toEqual(["role assigned", "committed", "UserRegisteredEvent"]);
+  });
+
+  it("publishes no event when assigning the role fails", async () => {
+    assignDefaultRoleMock.mockRejectedValue(new Error("no default role"));
+
+    await expect(
+      handler.execute(new RegisterUserCommand("new@example.com", "password123")),
+    ).rejects.toThrow("no default role");
+    expect(saveMock).toHaveBeenCalledOnce();
+    expect(steps).toEqual([]);
   });
 
   it("throws UserAlreadyExistsError if email is taken", async () => {
