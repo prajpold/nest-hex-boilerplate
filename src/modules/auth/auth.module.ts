@@ -8,6 +8,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { UsersModule } from "@modules/users/users.module";
 
 import { LoginHandler } from "./application/commands/login/login.handler";
+import { TokenIssuer } from "./application/services/token-issuer.service";
 import { REFRESH_TOKEN_REPOSITORY, TOKEN_GENERATOR } from "./auth.tokens";
 import { AuthController } from "./infrastructure/http/auth.controller";
 import { RefreshTokenOrmEntity } from "./infrastructure/persistence/typeorm/refresh-token.orm-entity";
@@ -31,6 +32,7 @@ import { JwtStrategy } from "./infrastructure/security/jwt.strategy";
   controllers: [AuthController],
   providers: [
     LoginHandler,
+    TokenIssuer,
     JwtStrategy,
     { provide: TOKEN_GENERATOR, useClass: JwtTokenGenerator },
     { provide: REFRESH_TOKEN_REPOSITORY, useClass: RefreshTokenTypeOrmRepository },

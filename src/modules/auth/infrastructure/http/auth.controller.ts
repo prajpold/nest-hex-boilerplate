@@ -1,4 +1,4 @@
-import { Body, Controller, HttpStatus, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Post } from "@nestjs/common";
 import { CommandBus } from "@nestjs/cqrs";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 
@@ -19,6 +19,7 @@ export class AuthController {
 
   @Public()
   @Post("login")
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Log in and receive access and refresh tokens" })
   @ApiDataResponse(TokenPairResponseDto, { description: "Authentication successful" })
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request payload")

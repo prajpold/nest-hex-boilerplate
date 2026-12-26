@@ -89,7 +89,7 @@ export async function createTestApp({ override }: TestAppOptions = {}): Promise<
       await grantRole(id, roleName);
     }
 
-    const login = await http().post("/api/auth/login").send({ email, password });
+    const login = await http().post("/api/auth/login").send({ email, password }).expect(200);
 
     return { id, email, password, accessToken: login.body.data.accessToken };
   };

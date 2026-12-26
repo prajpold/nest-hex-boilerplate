@@ -54,7 +54,7 @@ See `src/modules/users/` for the fullest reference implementation of this patter
 | CQRS                    | `@nestjs/cqrs`                                                                                 |
 | Database                | PostgreSQL                                                                                     |
 | ORM                     | TypeORM (Data Mapper pattern — no Active Record)                                               |
-| Auth                    | JWT access + refresh tokens (`@nestjs/jwt`, `@nestjs/passport`), refresh tokens hashed at rest |
+| Auth                    | JWT access tokens (`@nestjs/jwt`, `@nestjs/passport`), opaque refresh tokens hashed at rest |
 | Authorization           | Custom RBAC (`permissions` module): roles <-> permissions, `resource:action` convention        |
 | Env config & validation | `@nestjs/config` + Zod                                                                         |
 | Path aliases            | TypeScript aliases: `@modules/*`, `@shared/*`, `~/*`                                           |
@@ -148,7 +148,11 @@ The paths below use the default `API_PREFIX`.
 
 **Auth**
 
-- `POST /api/auth/login` — public. Returns `accessToken` and `refreshToken`.
+- `POST /api/auth/login` — public. Returns `accessToken`, a JWT, and `refreshToken`, an opaque random string. Wrong credentials and an inactive user get the same 401.
+
+`JWT_ACCESS_EXPIRES_IN` and `JWT_REFRESH_EXPIRES_IN` set the lifetimes, for example `15m` or `7d`. The app does not start with an invalid or non-positive lifetime.
+
+> **Change `JWT_SECRET` in deployed copies.** Earlier versions of this template issued refresh tokens as JWTs that also passed as access tokens. They keep working until they expire, unless you change `JWT_SECRET`. The change also invalidates all current access tokens, so users have to log in again.
 
 **Users**
 

@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import { parseLifetime } from "./lifetime";
+
+const lifetime = z.string().refine((value) => parseLifetime(value) !== null, {
+  message: 'must be a positive lifetime such as "15m" or "7d"',
+});
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(3000),
@@ -12,8 +18,8 @@ export const envSchema = z.object({
   DB_NAME: z.string().min(1),
 
   JWT_SECRET: z.string().min(32),
-  JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
-  JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
+  JWT_ACCESS_EXPIRES_IN: lifetime.default("15m"),
+  JWT_REFRESH_EXPIRES_IN: lifetime.default("7d"),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
