@@ -1,18 +1,16 @@
-import { Body, Controller, Post } from "@nestjs/common";
+import { Body, Controller, HttpStatus, Post } from "@nestjs/common";
 import { CommandBus } from "@nestjs/cqrs";
-import {
-  ApiBadRequestResponse,
-  ApiBody,
-  ApiOkResponse,
-  ApiOperation,
-  ApiTags,
-  ApiUnauthorizedResponse,
-} from "@nestjs/swagger";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
 
 import { LoginCommand } from "@modules/auth/application/commands/login/login.command";
+import {
+  ApiDataResponse,
+  ApiErrorResponse,
+} from "@shared/infrastructure/http/decorators/api-envelope.decorator";
 import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
 
 import { LoginRequestDto } from "./dto/login.request.dto";
+import { TokenPairResponseDto } from "./dto/token-pair.response.dto";
 
 @ApiTags("auth")
 @Controller("auth")
@@ -22,22 +20,10 @@ export class AuthController {
   @Public()
   @Post("login")
   @ApiOperation({ summary: "Log in and receive access and refresh tokens" })
-  @ApiBody({ type: LoginRequestDto })
-  @ApiOkResponse({
-    description: "Authentication successful",
-    schema: {
-      example: {
-        data: {
-          accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-          refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-        },
-      },
-    },
-  })
-  @ApiBadRequestResponse({ description: "Invalid request payload" })
-  @ApiUnauthorizedResponse({ description: "Invalid email or password" })
-  async login(@Body() dto: LoginRequestDto) {
-    const tokens = await this.commandBus.execute(new LoginCommand(dto.email, dto.password));
-    return { data: tokens };
+  @ApiDataResponse(TokenPairResponseDto, { description: "Authentication successful" })
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request payload")
+  @ApiErrorResponse(HttpStatus.UNAUTHORIZED, "Invalid email or password")
+  login(@Body() dto: LoginRequestDto): Promise<TokenPairResponseDto> {
+    return this.commandBus.execute(new LoginCommand(dto.email, dto.password));
   }
 }

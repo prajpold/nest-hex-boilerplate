@@ -9,6 +9,7 @@ import {
 import { Request, Response } from "express";
 
 import { DomainError, DomainErrorKind } from "@shared/domain/domain-error.base";
+import { ApiErrorResponse, ProblemDetails } from "@shared/kernel/api-response";
 
 const STATUS_BY_KIND: Record<DomainErrorKind, HttpStatus> = {
   validation: HttpStatus.BAD_REQUEST,
@@ -16,14 +17,6 @@ const STATUS_BY_KIND: Record<DomainErrorKind, HttpStatus> = {
   not_found: HttpStatus.NOT_FOUND,
   conflict: HttpStatus.CONFLICT,
 };
-
-interface ProblemDetails {
-  type: string;
-  title: string;
-  status: number;
-  detail: string;
-  instance: string;
-}
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
@@ -51,7 +44,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       instance: request.url,
     };
 
-    response.status(status).contentType("application/problem+json").json(problem);
+    response.status(status).json({ error: problem } satisfies ApiErrorResponse);
   }
 
   private resolve(exception: unknown): { status: number; title: string; detail: string } {

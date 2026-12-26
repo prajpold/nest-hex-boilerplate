@@ -1,27 +1,21 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpStatus, Param, Post, Query } from "@nestjs/common";
 import { CommandBus, QueryBus } from "@nestjs/cqrs";
-import {
-  ApiBadRequestResponse,
-  ApiBearerAuth,
-  ApiConflictResponse,
-  ApiCreatedResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiTags,
-  ApiUnauthorizedResponse,
-} from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
 
 import { RequirePermissions } from "@modules/permissions/infrastructure/http/decorators/require-permissions.decorator";
 import { RegisterUserCommand } from "@modules/users/application/commands/register-user/register-user.command";
 import { GetUserByIdQuery } from "@modules/users/application/queries/get-user-by-id/get-user-by-id.query";
 import { ListUsersQuery } from "@modules/users/application/queries/list-users/list-users.query";
+import {
+  ApiDataResponse,
+  ApiErrorResponse,
+  ApiPaginatedResponse,
+} from "@shared/infrastructure/http/decorators/api-envelope.decorator";
 import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
-import { PaginationParams } from "@shared/kernel/pagination";
+import { PaginatedResult, PaginationParams } from "@shared/kernel/pagination";
 
 import { RegisterUserRequestDto } from "./dto/register-user.request.dto";
+import { RegisteredUserResponseDto } from "./dto/registered-user.response.dto";
 import { UserResponseDto } from "./dto/user.response.dto";
 
 @ApiTags("users")
@@ -35,15 +29,16 @@ export class UsersController {
   @Public()
   @Post()
   @ApiOperation({ summary: "Register a new user" })
-  @ApiCreatedResponse({
+  @ApiDataResponse(RegisteredUserResponseDto, {
+    status: HttpStatus.CREATED,
     description: "User registered successfully",
-    schema: { example: { data: { id: "0198a7d7-51c9-7000-8000-000000000000" } } },
   })
-  @ApiBadRequestResponse({ description: "Invalid registration payload" })
-  @ApiConflictResponse({ description: "A user with this email already exists" })
-  async register(@Body() dto: RegisterUserRequestDto) {
-    const id = await this.commandBus.execute(new RegisterUserCommand(dto.email, dto.password));
-    return { data: { id } };
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, "Invalid registration payload")
+  @ApiErrorResponse(HttpStatus.CONFLICT, "A user with this email already exists")
+  async register(@Body() dto: RegisterUserRequestDto): Promise<RegisteredUserResponseDto> {
+    return {
+      id: await this.commandBus.execute(new RegisterUserCommand(dto.email, dto.password)),
+    };
   }
 
   @RequirePermissions("users:read")
@@ -51,10 +46,11 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get user by id" })
   @ApiParam({ name: "id", description: "User UUID v7", format: "uuid" })
-  @ApiOkResponse({ description: "User data", type: UserResponseDto })
-  @ApiUnauthorizedResponse({ description: "Missing or invalid access token" })
-  @ApiNotFoundResponse({ description: "User not found" })
-  getOne(@Param("id") id: string) {
+  @ApiDataResponse(UserResponseDto, { description: "User data" })
+  @ApiErrorResponse(HttpStatus.UNAUTHORIZED, "Missing or invalid access token")
+  @ApiErrorResponse(HttpStatus.FORBIDDEN, "Missing permission users:read")
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, "User not found")
+  getOne(@Param("id") id: string): Promise<UserResponseDto> {
     return this.queryBus.execute(new GetUserByIdQuery(id));
   }
 
@@ -64,19 +60,13 @@ export class UsersController {
   @ApiOperation({ summary: "Get paginated list of users" })
   @ApiQuery({ name: "page", required: false, type: Number, minimum: 1, example: 1 })
   @ApiQuery({ name: "limit", required: false, type: Number, minimum: 1, example: 20 })
-  @ApiOkResponse({
-    description: "Paginated users data",
-    schema: {
-      example: {
-        data: [
-          { id: "0198a7d7-51c9-7000-8000-000000000000", email: "user@example.com", isActive: true },
-        ],
-        meta: { page: 1, limit: 20, totalItems: 1, totalPages: 1 },
-      },
-    },
-  })
-  @ApiUnauthorizedResponse({ description: "Missing or invalid access token" })
-  list(@Query("page") page?: string, @Query("limit") limit?: string) {
+  @ApiPaginatedResponse(UserResponseDto, { description: "Paginated users data" })
+  @ApiErrorResponse(HttpStatus.UNAUTHORIZED, "Missing or invalid access token")
+  @ApiErrorResponse(HttpStatus.FORBIDDEN, "Missing permission users:read")
+  list(
+    @Query("page") page?: string,
+    @Query("limit") limit?: string,
+  ): Promise<PaginatedResult<UserResponseDto>> {
     const params = new PaginationParams(
       page ? parseInt(page, 10) : undefined,
       limit ? parseInt(limit, 10) : undefined,

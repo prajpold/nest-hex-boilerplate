@@ -4,8 +4,7 @@ import { IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 import { UserDto } from "@modules/users/application/dto/user.dto";
 import { type UserRepository } from "@modules/users/domain/ports/user.repository";
 import { USER_REPOSITORY } from "@modules/users/users.tokens";
-import { PaginatedApiResponse } from "@shared/kernel/api-response";
-import { buildPaginatedResult } from "@shared/kernel/pagination";
+import { PaginatedResult, buildPaginatedResult } from "@shared/kernel/pagination";
 
 import { ListUsersQuery } from "./list-users.query";
 
@@ -13,7 +12,7 @@ import { ListUsersQuery } from "./list-users.query";
 export class ListUsersHandler implements IQueryHandler<ListUsersQuery> {
   constructor(@Inject(USER_REPOSITORY) private readonly userRepository: UserRepository) {}
 
-  async execute(query: ListUsersQuery): Promise<PaginatedApiResponse<UserDto>> {
+  async execute(query: ListUsersQuery): Promise<PaginatedResult<UserDto>> {
     const { users, total } = await this.userRepository.findAll(query.pagination);
     const dtos = users.map((user) => UserDto.fromDomain(user));
 

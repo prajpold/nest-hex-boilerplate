@@ -1,4 +1,4 @@
-import { PaginatedApiResponse, PaginationMeta } from "./api-response";
+import { PaginationMeta } from "./api-response";
 
 export class PaginationParams {
   constructor(
@@ -11,17 +11,23 @@ export class PaginationParams {
   }
 }
 
+/** A page of items. The response envelope recognizes this class, not the names of its fields. */
+export class PaginatedResult<T> {
+  constructor(
+    public readonly items: T[],
+    public readonly meta: PaginationMeta,
+  ) {}
+}
+
 export function buildPaginatedResult<T>(
   items: T[],
   totalItems: number,
   params: PaginationParams,
-): PaginatedApiResponse<T> {
-  const meta = {
+): PaginatedResult<T> {
+  return new PaginatedResult(items, {
     page: params.page,
     limit: params.limit,
     totalItems,
     totalPages: Math.ceil(totalItems / params.limit),
-  } as const satisfies PaginationMeta;
-
-  return { data: items, meta };
+  });
 }

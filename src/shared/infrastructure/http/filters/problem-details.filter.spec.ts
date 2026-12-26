@@ -14,7 +14,7 @@ class KindError extends DomainError {
 }
 
 describe("ProblemDetailsFilter", () => {
-  const response = { status: vi.fn(), contentType: vi.fn(), json: vi.fn() };
+  const response = { status: vi.fn(), json: vi.fn() };
   const host = {
     switchToHttp: () => ({
       getResponse: () => response,
@@ -30,7 +30,6 @@ describe("ProblemDetailsFilter", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     response.status.mockReturnValue(response);
-    response.contentType.mockReturnValue(response);
     vi.spyOn(Logger.prototype, "error").mockReturnValue(undefined);
   });
 
@@ -44,11 +43,13 @@ describe("ProblemDetailsFilter", () => {
 
     expect(response.status).toHaveBeenCalledWith(status);
     expect(body).toEqual({
-      type: "about:blank",
-      title: "KindError",
-      status,
-      detail: "Broken rule",
-      instance: "/api/things",
+      error: {
+        type: "about:blank",
+        title: "KindError",
+        status,
+        detail: "Broken rule",
+        instance: "/api/things",
+      },
     });
   });
 
@@ -63,9 +64,11 @@ describe("ProblemDetailsFilter", () => {
 
     expect(response.status).toHaveBeenCalledWith(400);
     expect(body).toMatchObject({
-      title: "BadRequestException",
-      status: 400,
-      detail: "first, second",
+      error: {
+        title: "BadRequestException",
+        status: 400,
+        detail: "first, second",
+      },
     });
   });
 
@@ -74,11 +77,13 @@ describe("ProblemDetailsFilter", () => {
 
     expect(response.status).toHaveBeenCalledWith(500);
     expect(body).toEqual({
-      type: "about:blank",
-      title: "InternalServerError",
-      status: 500,
-      detail: "An unexpected error occurred",
-      instance: "/api/things",
+      error: {
+        type: "about:blank",
+        title: "InternalServerError",
+        status: 500,
+        detail: "An unexpected error occurred",
+        instance: "/api/things",
+      },
     });
   });
 });

@@ -125,22 +125,22 @@ To run the full stack (including the app) in Docker instead: `docker-compose up 
 
 ## Available Scripts
 
-| Script                                 | Description                                                     |
-| -------------------------------------- | --------------------------------------------------------------- |
-| `npm run start:dev`                    | Start the app in watch mode                                     |
+| Script                                 | Description                                                      |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `npm run start:dev`                    | Start the app in watch mode                                      |
 | `npm run build`                        | Compile with SWC (including a TypeScript type check)             |
 | `npm run start`                        | Start the app through the Nest CLI                               |
 | `npm run start:prod`                   | Run the compiled build (`node dist/main`)                        |
-| `npm run lint`                         | Run oxlint (type-aware rules included)                          |
-| `npm run typecheck`                    | Type-check the whole project without emitting files             |
-| `npm run test`                         | Run unit tests (Vitest)                                         |
-| `npm run test:e2e`                     | Run e2e tests (Vitest, separate config, real DB)                |
-| `npm run migration:generate -- <path>` | Generate a migration from entity changes                        |
+| `npm run lint`                         | Run oxlint (type-aware rules included)                           |
+| `npm run typecheck`                    | Type-check the whole project without emitting files              |
+| `npm run test`                         | Run unit tests (Vitest)                                          |
+| `npm run test:e2e`                     | Run e2e tests (Vitest, separate config, real DB)                 |
+| `npm run migration:generate -- <path>` | Generate a migration from entity changes                         |
 | `npm run migration:check`              | Fail when entity changes have no migration (needs a migrated DB) |
-| `npm run migration:run`                | Apply pending migrations                                        |
-| `npm run migration:revert`             | Roll back the last migration                                    |
-| `npm run migration:show`               | List applied/pending migrations                                 |
-| `npm run seed:run`                     | Discover and run all `*.seeder.ts` files under `src/modules/**` |
+| `npm run migration:run`                | Apply pending migrations                                         |
+| `npm run migration:revert`             | Roll back the last migration                                     |
+| `npm run migration:show`               | List applied/pending migrations                                  |
+| `npm run seed:run`                     | Discover and run all `*.seeder.ts` files under `src/modules/**`  |
 
 ## API Overview
 
@@ -148,7 +148,7 @@ The paths below use the default `API_PREFIX`.
 
 **Auth**
 
-- `POST /api/auth/login` — public. Returns `{ accessToken, refreshToken }`.
+- `POST /api/auth/login` — public. Returns `accessToken` and `refreshToken`.
 
 **Users**
 
@@ -185,17 +185,27 @@ Both are public and stay at the root, outside `API_PREFIX`.
 
 **Response shapes**
 
-`POST /api/auth/login` and `POST /api/users` return a `{ "data": ... }` envelope. `GET /api/users` returns `{ "data": [...], "meta": { "page", "limit", "totalItems", "totalPages" } }`. `GET /api/users/:id` returns the user DTO directly, and the probes return Nest Terminus's health-check payload.
+Every JSON response uses one envelope:
 
-Errors are returned as `application/problem+json` in a flat Problem Details-like shape:
+| Result         | Body                                                                         |
+| -------------- | ---------------------------------------------------------------------------- |
+| One value      | `{ "data": ... }`                                                            |
+| Paginated list | `{ "data": [...], "meta": { "page", "limit", "totalItems", "totalPages" } }` |
+| Failure        | `{ "error": { "type", "title", "status", "detail", "instance" } }`           |
+
+Controllers return plain values. A global interceptor adds `data` and `meta`, and the global exception filter adds `error`. The probes use the envelope too. Three kinds of responses have no envelope: responses with status 204, which have no body, streamed files (`StreamableFile`), and the Swagger pages.
+
+Errors have the content type `application/json`. They use the fields of RFC 9457, but not its flat `application/problem+json` format:
 
 ```json
 {
-  "type": "about:blank",
-  "title": "UserAlreadyExistsError",
-  "status": 409,
-  "detail": "User with email \"user@example.com\" already exists",
-  "instance": "/api/users"
+  "error": {
+    "type": "about:blank",
+    "title": "UserAlreadyExistsError",
+    "status": 409,
+    "detail": "User with email \"user@example.com\" already exists",
+    "instance": "/api/users"
+  }
 }
 ```
 

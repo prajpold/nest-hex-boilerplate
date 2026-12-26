@@ -20,7 +20,7 @@ Checklist for adding a new bounded context to this boilerplate. Use `src/modules
 - [ ] `commands/<use-case>/` — `*.command.ts` (plain data) + `*.handler.ts` (`@CommandHandler`, injects ports via their `Symbol` token, orchestrates: validate/fetch → call a method on the aggregate → persist → `.commit()` for events). Keep handlers thin — logic belongs in the aggregate.
 - [ ] `queries/<use-case>/` — `*.query.ts` + `*.handler.ts` (`@QueryHandler`). Returns a DTO (`application/dto/`), never the raw aggregate.
 - [ ] `ports/` — any _outbound_ ports needed only by this module's use cases (e.g. a hasher, a notifier) that don't belong in `domain/` because they're pure infrastructure concerns, not part of the domain's contract.
-- [ ] For paginated queries, return `PaginatedApiResponse<T>` via `buildPaginatedResult()` from `@shared/kernel/pagination`.
+- [ ] For paginated queries, return a `PaginatedResult<T>` via `buildPaginatedResult()` from `@shared/kernel/pagination`.
 
 ## 3. Infrastructure (`infrastructure/`)
 
@@ -29,8 +29,9 @@ Checklist for adding a new bounded context to this boilerplate. Use `src/modules
 - [ ] `persistence/typeorm/<name>.typeorm-repository.ts` — implements the domain port.
 - [ ] `persistence/seeds/<name>.factory.ts` — extends `Factory<T>` (`@shared/infrastructure/database/seeds/factory.base`), uses `@faker-js/faker` in `definition()`.
 - [ ] `persistence/seeds/NN-<name>.seeder.ts` — implements `Seeder`. The `NN-` prefix controls execution order relative to other seeders; auto-discovered, no manual registration needed.
-- [ ] `http/<name>.controller.ts` — injects `CommandBus`/`QueryBus`. Add `@Public()` for unauthenticated routes, `@RequirePermissions('resource:action')` for protected ones.
+- [ ] `http/<name>.controller.ts` — injects `CommandBus`/`QueryBus`. Add `@Public()` for unauthenticated routes, `@RequirePermissions('resource:action')` for protected ones. Return plain values: a global interceptor turns them into `{ data }`, and a `PaginatedResult` into `{ data, meta }`. Only responses with status 204 and streamed files (`StreamableFile`) stay without the envelope. Document the responses with `@ApiDataResponse()`, `@ApiPaginatedResponse()` and `@ApiErrorResponse()` from `@shared/infrastructure/http/decorators/api-envelope.decorator`.
 - [ ] `http/dto/*.request.dto.ts` — `class-validator` decorators + `@ApiProperty()` for Swagger.
+- [ ] `http/dto/*.response.dto.ts` — documents the application DTO with `@ApiProperty()`, because the application layer must not import `@nestjs/swagger`.
 
 ## 4. Wiring (`<name>.module.ts` + `<name>.tokens.ts`)
 

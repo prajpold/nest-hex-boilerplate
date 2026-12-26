@@ -17,11 +17,13 @@ describe("Application (e2e)", () => {
     const response = await testApp.http().get("/api").expect(401);
 
     expect(response.body).toEqual({
-      type: "about:blank",
-      title: "UnauthorizedException",
-      status: 401,
-      detail: "Unauthorized",
-      instance: "/api",
+      error: {
+        type: "about:blank",
+        title: "UnauthorizedException",
+        status: 401,
+        detail: "Unauthorized",
+        instance: "/api",
+      },
     });
   });
 
