@@ -152,9 +152,25 @@ The paths below use the default `API_PREFIX`.
 
 **Users**
 
-- `POST /api/users` — public. Registers a user; automatically assigned the default `viewer` role.
+- `POST /api/users` — public. Registers a user; automatically assigned the default role `user`, which has no permissions.
 - `GET /api/users/:id` — requires `users:read` permission.
 - `GET /api/users?page=&limit=` — requires `users:read` permission. Paginated.
+
+**Roles**
+
+| Role     | Permissions                                                  |
+| -------- | ------------------------------------------------------------ |
+| `user`   | none, the default role of every newly registered user        |
+| `viewer` | `users:read`                                                 |
+| `admin`  | `users:read`, `users:create`, `users:update`, `users:delete` |
+
+Registration needs the role `user`, so run `npm run seed:run` again on databases created before this role existed. Registration does not give access to the data of other users. There is no endpoint for granting roles, so grant `viewer` or `admin` in the database:
+
+```sql
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r
+WHERE u.email = 'user@example.com' AND r.name = 'viewer';
+```
 
 **Probes**
 

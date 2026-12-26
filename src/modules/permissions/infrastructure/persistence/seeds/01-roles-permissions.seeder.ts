@@ -9,6 +9,7 @@ const PERMISSIONS = ["users:read", "users:create", "users:update", "users:delete
 const ROLES: Record<string, string[]> = {
   admin: PERMISSIONS,
   viewer: ["users:read"],
+  user: [],
 };
 
 export class RolesPermissionsSeeder implements Seeder {

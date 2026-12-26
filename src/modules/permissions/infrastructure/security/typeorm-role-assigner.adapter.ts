@@ -5,7 +5,7 @@ import { DataSource, Repository } from "typeorm";
 import { RoleAssignerPort } from "@modules/permissions/domain/ports/role-assigner.port";
 import { RoleOrmEntity } from "@modules/permissions/infrastructure/persistence/typeorm/role.orm-entity";
 
-const DEFAULT_ROLE_NAME = "viewer";
+const DEFAULT_ROLE_NAME = "user";
 
 @Injectable()
 export class TypeOrmRoleAssigner implements RoleAssignerPort {

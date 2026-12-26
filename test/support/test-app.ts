@@ -18,7 +18,16 @@ export interface TestApp {
   /** Deletes all users and refresh tokens. The roles and permissions stay. */
   cleanDatabase: () => Promise<void>;
   grantRole: (userId: string, roleName: string) => Promise<void>;
+  /** Registers a user through the API, optionally grants a role, and logs in. */
+  createUser: (email: string, roleName?: string) => Promise<TestUser>;
   close: () => Promise<void>;
+}
+
+export interface TestUser {
+  id: string;
+  email: string;
+  password: string;
+  accessToken: string;
 }
 
 interface TestAppOptions {
@@ -69,15 +78,35 @@ export async function createTestApp({ override }: TestAppOptions = {}): Promise<
     }
   };
 
+  const http = () => request(app.getHttpServer());
+
+  const createUser = async (email: string, roleName?: string): Promise<TestUser> => {
+    const password = "password123";
+    await http().post("/api/users").send({ email, password }).expect(201);
+
+    const [{ id }]: { id: string }[] = await dataSource.query(
+      `SELECT "id" FROM "users" WHERE "email" = $1`,
+      [email],
+    );
+    if (roleName) {
+      await grantRole(id, roleName);
+    }
+
+    const login = await http().post("/api/auth/login").send({ email, password });
+
+    return { id, email, password, accessToken: login.body.data.accessToken };
+  };
+
   await new RolesPermissionsSeeder().run(dataSource);
   await cleanDatabase();
 
   return {
     app,
     dataSource,
-    http: () => request(app.getHttpServer()),
+    http,
     cleanDatabase,
     grantRole,
+    createUser,
     close: () => app.close(),
   };
 }
