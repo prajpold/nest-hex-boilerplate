@@ -8,7 +8,14 @@ import {
 } from "@nestjs/common";
 import { Request, Response } from "express";
 
-import { DomainError } from "@shared/domain/domain-error.base";
+import { DomainError, DomainErrorKind } from "@shared/domain/domain-error.base";
+
+const STATUS_BY_KIND: Record<DomainErrorKind, HttpStatus> = {
+  validation: HttpStatus.BAD_REQUEST,
+  unauthorized: HttpStatus.UNAUTHORIZED,
+  not_found: HttpStatus.NOT_FOUND,
+  conflict: HttpStatus.CONFLICT,
+};
 
 interface ProblemDetails {
   type: string;
@@ -50,7 +57,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   private resolve(exception: unknown): { status: number; title: string; detail: string } {
     if (exception instanceof DomainError) {
       return {
-        status: HttpStatus.BAD_REQUEST,
+        status: STATUS_BY_KIND[exception.kind],
         title: exception.name,
         detail: exception.message,
       };

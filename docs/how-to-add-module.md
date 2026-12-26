@@ -11,7 +11,7 @@ Checklist for adding a new bounded context to this boilerplate. Use `src/modules
 
 - [ ] `models/<name>.aggregate.ts` — extend `AggregateRoot` (`@nestjs/cqrs`). Private constructor, static `create()`/`register()` factory (generates its own UUIDv7 id, emits a domain event), static `reconstitute()` factory (used by the mapper, no event emission).
 - [ ] `value-objects/*.vo.ts` — extend `ValueObject<T>` (`@shared/domain/value-object.base`). Private constructor + static `create()` that validates and throws on failure.
-- [ ] `errors/<name>.errors.ts` — extend `DomainError` (`@shared/domain/domain-error.base`) for anything that represents a broken business rule (not a plain "not found", which should use NestJS's own `NotFoundException` at the query-handler level).
+- [ ] `errors/<name>.errors.ts` — extend `DomainError` (`@shared/domain/domain-error.base`) for anything that represents a broken business rule or a missing resource. Set its `kind` when the default `validation` (400) does not fit: `unauthorized` (401), `not_found` (404) or `conflict` (409). Handlers throw these errors and never NestJS's HTTP exceptions, for example `UserNotFoundError` instead of `NotFoundException`.
 - [ ] `events/*.event.ts` — plain classes, no framework dependency.
 - [ ] `ports/<name>.repository.ts` — interface only. Methods should accept/return primitives or domain types from _this_ module — never a Value Object from another module (that would create a circular dependency between modules).
 

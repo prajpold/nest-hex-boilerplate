@@ -193,11 +193,13 @@ Errors are returned as `application/problem+json` in a flat Problem Details-like
 {
   "type": "about:blank",
   "title": "UserAlreadyExistsError",
-  "status": 400,
-  "detail": "...",
+  "status": 409,
+  "detail": "User with email \"user@example.com\" already exists",
   "instance": "/api/users"
 }
 ```
+
+The `kind` of a `DomainError` decides the status: `validation` (the default) 400, `unauthorized` 401, `not_found` 404 and `conflict` 409. An unexpected error returns 500 without internal details.
 
 ## Working with the Database
 
