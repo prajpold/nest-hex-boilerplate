@@ -22,8 +22,8 @@ Meant to be used as a GitHub template repository — a starting point for new ba
 
 This project follows **hexagonal architecture** (ports & adapters) combined with **CQRS**. Each feature module is a self-contained bounded context split into three layers:
 
-- **`domain/`** — pure business logic. Aggregates, value objects, domain events, domain exceptions, and repository/gateway _interfaces_ (ports). Zero dependencies on NestJS, TypeORM, or any framework, aside from `AggregateRoot` from `@nestjs/cqrs`.
-- **`application/`** — use cases, expressed as CQRS commands, queries, and their handlers. Orchestrates the domain through the ports it depends on. It uses Nest's CQRS decorators and dependency injection, but does not depend on HTTP or persistence adapters.
+- **`domain/`** — pure business logic. Aggregates, value objects, domain events, domain exceptions, and repository _interfaces_ (ports). Zero dependencies on NestJS, TypeORM, or any framework, aside from `AggregateRoot` from `@nestjs/cqrs`.
+- **`application/`** — use cases, expressed as CQRS commands, queries, and their handlers. Orchestrates the domain through the ports it depends on. Outbound ports that only use cases need, such as the password hasher, live in `application/ports/`. It uses Nest's CQRS decorators and dependency injection, but does not depend on HTTP or persistence adapters.
 - **`infrastructure/`** — adapters. HTTP controllers, TypeORM repositories (implementing the ports from `domain/`), security adapters (JWT, bcrypt), and guards. This layer contains transport and persistence concerns.
 
 **Dependency rule:** `infrastructure → application → domain`, never the other way around.
@@ -40,33 +40,33 @@ domain/
   value-objects/
   events/
   errors/
-  ports/           # repository and gateway interfaces
+  ports/           # repository interfaces
 ```
 
 See `src/modules/users/` for the fullest reference implementation of this pattern.
 
 ## Tech Stack
 
-| Concern                 | Choice                                                                                         |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| Framework               | NestJS (CommonJS, SWC builder)                                                                 |
-| Language                | TypeScript (strict mode, `moduleResolution: nodenext`)                                         |
-| CQRS                    | `@nestjs/cqrs`                                                                                 |
-| Database                | PostgreSQL                                                                                     |
-| ORM                     | TypeORM (Data Mapper pattern — no Active Record)                                               |
+| Concern                 | Choice                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| Framework               | NestJS (CommonJS, SWC builder)                                                              |
+| Language                | TypeScript (strict mode, `moduleResolution: nodenext`)                                      |
+| CQRS                    | `@nestjs/cqrs`                                                                              |
+| Database                | PostgreSQL                                                                                  |
+| ORM                     | TypeORM (Data Mapper pattern — no Active Record)                                            |
 | Auth                    | JWT access tokens (`@nestjs/jwt`, `@nestjs/passport`), opaque refresh tokens hashed at rest |
-| Authorization           | Custom RBAC (`permissions` module): roles <-> permissions, `resource:action` convention        |
-| Env config & validation | `@nestjs/config` + Zod                                                                         |
-| Path aliases            | TypeScript aliases: `@modules/*`, `@shared/*`, `~/*`                                           |
-| API docs                | Swagger (`@nestjs/swagger`), disabled in production                                            |
-| Linting                 | oxlint + `oxlint-tsgolint` (type-aware rules)                                                  |
-| Formatting              | Prettier + `@trivago/prettier-plugin-sort-imports`                                             |
-| Testing                 | Vitest (unit + e2e, separate configs)                                                          |
-| Fake data               | `@faker-js/faker`                                                                              |
-| Logging                 | `nestjs-pino`: JSON logs with a request id                                                     |
-| Containers              | Docker (multi-stage) + Docker Compose (app, Postgres, Adminer)                                 |
-| CI                      | GitHub Actions (lint, migrations, tests, build, Docker build, migration diff check)            |
-| Git hooks               | Husky + lint-staged + commitlint (Conventional Commits)                                        |
+| Authorization           | Custom RBAC (`permissions` module): roles <-> permissions, `resource:action` convention     |
+| Env config & validation | `@nestjs/config` + Zod                                                                      |
+| Path aliases            | TypeScript aliases: `@modules/*`, `@shared/*`, `~/*`                                        |
+| API docs                | Swagger (`@nestjs/swagger`), disabled in production                                         |
+| Linting                 | oxlint + `oxlint-tsgolint` (type-aware rules)                                               |
+| Formatting              | Prettier + `@trivago/prettier-plugin-sort-imports`                                          |
+| Testing                 | Vitest (unit + e2e, separate configs)                                                       |
+| Fake data               | `@faker-js/faker`                                                                           |
+| Logging                 | `nestjs-pino`: JSON logs with a request id                                                  |
+| Containers              | Docker (multi-stage) + Docker Compose (app, Postgres, Adminer)                              |
+| CI                      | GitHub Actions (lint, migrations, tests, build, Docker build, migration diff check)         |
+| Git hooks               | Husky + lint-staged + commitlint (Conventional Commits)                                     |
 
 ## Project Structure
 
@@ -77,8 +77,9 @@ src/
 │
 ├── shared/                          # cross-cutting code, must never depend on a specific module
 │   ├── domain/                      # entity, value-object, event and error base classes
+│   ├── application/ports/           # ports shared by the use cases of all modules (TransactionRunner)
 │   ├── kernel/                      # API-response types and pagination helpers
-│   ├── config/                      # namespaced env configs (app, database, auth) + Zod schema
+│   ├── config/                      # namespaced env configs (app, database, auth, http) + Zod schema
 │   └── infrastructure/
 │       ├── database/
 │       │   ├── data-source.ts       # DataSource for TypeORM CLI (migrations)
@@ -92,11 +93,11 @@ src/
 │
 └── modules/
     ├── users/          # user aggregate, registration, profile queries — the reference module
-    ├── auth/            # login, JWT issuance/verification, JwtAuthGuard, @Public/@CurrentUser
+    ├── auth/            # login, token refresh, logout, JWT issuance/verification, JwtAuthGuard
     └── permissions/     # RBAC: roles, permissions, PermissionsGuard, @RequirePermissions
 ```
 
-Guards and decorators live inside the module that owns their concern (`auth/`, `permissions/`) — never in `shared/`, since `shared/` must never depend on a specific module.
+Guards and decorators live inside the module that owns their mechanism (`auth/`, `permissions/`), since `shared/` must never depend on a specific module. `@Public()` and `@CurrentUser()` know nothing about JWT, so they live in `shared/infrastructure/http/decorators/`, where every module can use them. oxlint enforces these boundaries.
 
 ## Getting Started
 
@@ -231,12 +232,12 @@ Request logs contain no bodies, no authorization headers and no cookies. Success
 
 **Request protection**
 
-| Variable               | Default | Meaning                                                                                                       |
-| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| Variable               | Default | Meaning                                                                                                              |
+| ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `CORS_ORIGINS`         | empty   | Comma-separated origins that browsers may call the API from, without a trailing slash. Empty allows no other origin. |
-| `THROTTLE_TTL_SECONDS` | `60`    | Time window of the general rate limit.                                                                        |
-| `THROTTLE_LIMIT`       | `100`   | Requests that one client address may send in the window, counted for all routes together.                     |
-| `TRUST_PROXY_HOPS`     | `0`     | Number of reverse proxies in front of the app.                                                                |
+| `THROTTLE_TTL_SECONDS` | `60`    | Time window of the general rate limit.                                                                               |
+| `THROTTLE_LIMIT`       | `100`   | Requests that one client address may send in the window, counted for all routes together.                            |
+| `TRUST_PROXY_HOPS`     | `0`     | Number of reverse proxies in front of the app.                                                                       |
 
 Requests over the limit get 429. Login, token refresh and registration also have a fixed limit of 10 requests per 60 seconds each. The probes are not limited. The counters are kept in memory, so with several instances each one counts separately.
 
@@ -278,7 +279,7 @@ Set `TRUST_PROXY_HOPS` to the exact number of your proxies. With a too small num
 
 GitHub Actions (`.github/workflows/`):
 
-- `ci.yml` — lint, migrations, unit + e2e tests (against a real Postgres service container), build, and a Docker build verification.
+- `ci.yml` — lint, type check, migrations, unit + e2e tests (against a real Postgres service container), build, and a Docker build verification.
 - `migrations-check.yml` — fails the build if entity changes exist without a corresponding migration.
 
 ## Further Reading

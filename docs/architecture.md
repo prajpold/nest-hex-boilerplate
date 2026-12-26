@@ -6,7 +6,7 @@ This document explains the _why_ behind the major structural choices in this boi
 
 **Why:** decouples business logic from frameworks and infrastructure (HTTP, ORM, external APIs), so any of those can be swapped or tested in isolation. A domain aggregate should be understandable — and testable — without NestJS, TypeORM, or a database running.
 
-**Dependency rule:** `infrastructure → application → domain`, never the reverse. Ports (interfaces) are defined in `domain/`; adapters (implementations) live in `infrastructure/` and are bound to their port via a `Symbol` DI token in each module's `*.module.ts`.
+**Dependency rule:** `infrastructure → application → domain`, never the reverse. Ports (interfaces) of the domain, such as repositories, are defined in `domain/ports/`. Outbound ports that only use cases need, such as `PasswordHasherPort` or `TokenGeneratorPort`, are defined in `application/ports/`. Adapters (implementations) live in `infrastructure/` and are bound to their port via a `Symbol` DI token in each module's `*.module.ts`. oxlint checks these rules: `.oxlintrc.json` rejects imports from an outer layer and framework imports that a layer must not have.
 
 ## CQRS, and why it doesn't imply anemic models
 
@@ -18,11 +18,11 @@ The trade-off is more ceremony (private fields, factory methods instead of `new`
 
 ## CommonJS over ESM
 
-ESM was tried first and reverted. In practice, with this exact stack (NestJS + TypeORM CLI + a test runner), ESM introduced friction disproportionate to its benefit: explicit `.js` extensions in relative imports, a webpack/bundler default-export unwrapping bug specific to `nest-cli`'s config loader, and CJS/ESM bundle-format mismatches with `"type": "module"`. CommonJS + the SWC builder + `tsc-alias` for path-alias rewriting is the pragmatic, low-friction choice today. `moduleResolution: nodenext` is still used (with `module: commonjs`) purely for its stricter, more accurate type-checking — this has no effect on the actual runtime module format.
+ESM was tried first and reverted. In practice, with this exact stack (NestJS + TypeORM CLI + a test runner), ESM introduced friction disproportionate to its benefit: explicit `.js` extensions in relative imports, a webpack/bundler default-export unwrapping bug specific to `nest-cli`'s config loader, and CJS/ESM bundle-format mismatches with `"type": "module"`. CommonJS + the SWC builder, which also rewrites the path aliases, is the pragmatic, low-friction choice today. `module` and `moduleResolution` are both `nodenext`, for their stricter, more accurate type-checking. The runtime format is still CommonJS, because `package.json` does not set `"type": "module"`.
 
 ## No bundler for the app build
 
-A bundler (webpack/Rspack) was considered specifically to avoid writing `.js` extensions in ESM imports. Once the ESM decision was reverted, the bundler's main justification went with it — plain Node module resolution handles CommonJS imports without any extension requirements. `tsc-alias` alone is sufficient to resolve the one remaining gap (path aliases), with far less configuration surface than a full bundler.
+A bundler (webpack/Rspack) was considered specifically to avoid writing `.js` extensions in ESM imports. Once the ESM decision was reverted, the bundler's main justification went with it — plain Node module resolution handles CommonJS imports without any extension requirements. The one remaining gap, path aliases, is closed by SWC itself: the Nest CLI passes the `paths` of `tsconfig.json` to it, and `.swcrc` sets the `baseUrl`. No bundler or separate alias tool is needed.
 
 ## Domain exceptions + a global exception filter, not `Result<T, E>`
 
@@ -40,9 +40,9 @@ This required care around TypeORM's `@ManyToMany` relations, which are bidirecti
 
 Ports that cross this module boundary (e.g. `RoleAssignerPort.assignDefaultRole(userId: string)`) intentionally accept primitives (`string`), not Value Objects from the other module's domain — passing a `UserId` VO across the boundary would reintroduce the same circular dependency at the type level.
 
-## Guards and decorators live in their owning module, not `shared/`
+## Guards and decorators live in the module that owns their mechanism
 
-`JwtAuthGuard`, `PermissionsGuard`, `@RequirePermissions()`, `@Public()`, `@CurrentUser()` all know about a specific mechanism (JWT verification, RBAC) — that makes them the property of `auth/` and `permissions/` respectively, not `shared/`. The rule: **`shared/` must never depend on a specific module.** If a piece of code imports anything from `@modules/*`, it doesn't belong in `shared/`, no matter how "infrastructural" it looks.
+`JwtAuthGuard`, `PermissionsGuard` and `@RequirePermissions()` know about a specific mechanism (JWT verification, RBAC) — that makes them the property of `auth/` and `permissions/` respectively, not `shared/`. `@Public()` and `@CurrentUser()` know nothing about JWT: the first only marks a route and the second only reads `{ userId }` from the request. They live in `shared/infrastructure/http/decorators/`, so that `users/` and the probes in `shared/` can use them without depending on `auth/`. The rule: **`shared/` must never depend on a specific module.** If a piece of code imports anything from `@modules/*`, it doesn't belong in `shared/`, no matter how "infrastructural" it looks.
 
 ## Response envelope: `{ data }` / `{ data, meta }`, errors as `{ error }`
 
