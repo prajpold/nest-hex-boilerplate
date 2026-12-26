@@ -25,9 +25,9 @@ describe("Application (e2e)", () => {
     });
   });
 
-  it("serves the health route without the prefix", async () => {
-    await testApp.http().get("/health").expect(200);
-    await testApp.http().get("/api/health").expect(404);
+  it("serves the probes without the prefix", async () => {
+    await testApp.http().get("/readyz").expect(200);
+    await testApp.http().get("/api/readyz").expect(404);
   });
 
   it("serves the Swagger pages under the prefix", async () => {

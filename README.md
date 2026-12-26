@@ -85,7 +85,7 @@ src/
 │       │   ├── base.orm-entity.ts   # shared id/createdAt/updatedAt columns
 │       │   ├── migrations/
 │       │   └── seeds/               # Seeder interface, Factory base class, glob-based runner
-│       └── health/                  # /health endpoint (@nestjs/terminus)
+│       └── health/                  # /livez and /readyz probes (@nestjs/terminus)
 │
 └── modules/
     ├── users/          # user aggregate, registration, profile queries — the reference module
@@ -119,7 +119,7 @@ npm run seed:run
 npm run start:dev
 ```
 
-The API is available at `http://localhost:3000`. All routes except the health check are under the prefix from `API_PREFIX`, by default `api`. For example, log in with `POST http://localhost:3000/api/auth/login`. Swagger docs (non-production only) are at `http://localhost:3000/api/docs`. Adminer at `http://localhost:8080` — use `postgres` (the Compose service name, not `localhost`) as the server host.
+The API is available at `http://localhost:3000`. All routes except the two probes are under the prefix from `API_PREFIX`, by default `api`. For example, log in with `POST http://localhost:3000/api/auth/login`. Swagger docs (non-production only) are at `http://localhost:3000/api/docs`. Adminer at `http://localhost:8080` — use `postgres` (the Compose service name, not `localhost`) as the server host.
 
 To run the full stack (including the app) in Docker instead: `docker-compose up --build`.
 
@@ -156,14 +156,20 @@ The paths below use the default `API_PREFIX`.
 - `GET /api/users/:id` — requires `users:read` permission.
 - `GET /api/users?page=&limit=` — requires `users:read` permission. Paginated.
 
-**Health**
+**Probes**
 
-- `GET /health` — public. Checks database connectivity.
+Both are public and stay at the root, outside `API_PREFIX`.
+
+- `GET /livez` — tells whether the process runs. It checks no dependencies. Use it as the liveness probe, where a failure restarts the instance: a database outage must not restart healthy instances.
+- `GET /readyz` — tells whether the instance can handle requests. It checks the database and returns 503 when the database is not available. Use it as the readiness probe, where a failure only stops the traffic. The Docker and Compose health checks use it too.
+
+**Other**
+
 - `GET /api` — requires a valid JWT; returns `Hello World!`.
 
 **Response shapes**
 
-`POST /api/auth/login` and `POST /api/users` return a `{ "data": ... }` envelope. `GET /api/users` returns `{ "data": [...], "meta": { "page", "limit", "totalItems", "totalPages" } }`. `GET /api/users/:id` returns the user DTO directly, and `GET /health` returns Nest Terminus's health-check payload.
+`POST /api/auth/login` and `POST /api/users` return a `{ "data": ... }` envelope. `GET /api/users` returns `{ "data": [...], "meta": { "page", "limit", "totalItems", "totalPages" } }`. `GET /api/users/:id` returns the user DTO directly, and the probes return Nest Terminus's health-check payload.
 
 Errors are returned as `application/problem+json` in a flat Problem Details-like shape:
 
@@ -203,7 +209,7 @@ Errors are returned as `application/problem+json` in a flat Problem Details-like
 
 ## Docker
 
-- `Dockerfile` — multi-stage production build (deps → build → prod-deps → runtime), non-root user, healthcheck against `/health`.
+- `Dockerfile` — multi-stage production build (deps → build → prod-deps → runtime), non-root user, healthcheck against `/readyz`.
 - `docker-compose.yml` — `app`, `postgres`, `adminer`. The app connects to `postgres` (the service name) when running in Compose, not `localhost`.
 - Migrations are **not** run automatically on container start — run them explicitly (`npm run migration:run` from the host, targeting the exposed Postgres port) before or after bringing the stack up.
 

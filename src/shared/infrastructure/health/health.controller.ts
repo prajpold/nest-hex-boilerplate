@@ -3,17 +3,24 @@ import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from "@nestjs
 
 import { Public } from "@modules/auth/infrastructure/http/decorators/public.decorator";
 
-@Controller("health")
+@Public()
+@Controller()
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly typeOrmIndicator: TypeOrmHealthIndicator,
   ) {}
 
-  @Public()
-  @Get()
+  /** Checks no dependencies: an outage of the database must not restart healthy instances. */
+  @Get("livez")
   @HealthCheck()
-  check() {
+  live() {
+    return this.health.check([]);
+  }
+
+  @Get("readyz")
+  @HealthCheck()
+  ready() {
     return this.health.check([() => this.typeOrmIndicator.pingCheck("database")]);
   }
 }
