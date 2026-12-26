@@ -149,6 +149,8 @@ The paths below use the default `API_PREFIX`.
 **Auth**
 
 - `POST /api/auth/login` — public. Returns `accessToken`, a JWT, and `refreshToken`, an opaque random string. Wrong credentials and an inactive user get the same 401.
+- `POST /api/auth/refresh` — public. Takes `{ "refreshToken" }` and returns a new pair of tokens. Every refresh token works only once: the used one is revoked. A used, expired or unknown token and the token of an inactive user get 401.
+- `POST /api/auth/logout` — public. Takes `{ "refreshToken" }`, revokes it and returns 204 without a body, also when the token was not valid. The access token stays valid until it expires.
 
 `JWT_ACCESS_EXPIRES_IN` and `JWT_REFRESH_EXPIRES_IN` set the lifetimes, for example `15m` or `7d`. The app does not start with an invalid or non-positive lifetime.
 

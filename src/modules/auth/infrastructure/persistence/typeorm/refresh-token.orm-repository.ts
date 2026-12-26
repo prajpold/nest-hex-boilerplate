@@ -18,11 +18,17 @@ export class RefreshTokenTypeOrmRepository implements RefreshTokenRepository {
     await this.repo.save({ userId, tokenHash, expiresAt, revoked: false });
   }
 
-  async findValidByHash(tokenHash: string): Promise<{ userId: string } | null> {
-    const found = await this.repo.findOne({
-      where: { tokenHash, revoked: false, expiresAt: MoreThan(new Date()) },
-    });
-    return found ? { userId: found.userId } : null;
+  async consume(tokenHash: string): Promise<{ userId: string } | null> {
+    const result = await this.repo
+      .createQueryBuilder()
+      .update()
+      .set({ revoked: true })
+      .where({ tokenHash, revoked: false, expiresAt: MoreThan(new Date()) })
+      .returning(["userId"])
+      .execute();
+    const [consumed] = result.raw as { userId: string }[];
+
+    return consumed ? { userId: consumed.userId } : null;
   }
 
   async revoke(tokenHash: string): Promise<void> {

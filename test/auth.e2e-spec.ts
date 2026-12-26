@@ -56,4 +56,61 @@ describe("Auth (e2e)", () => {
       expect(inactive.body).toEqual(wrongPassword.body);
     });
   });
+
+  describe("refresh", () => {
+    it("returns a new pair and accepts the old token only once", async () => {
+      const old = await login();
+
+      const { body } = await post("refresh", { refreshToken: old.refreshToken }).expect(200);
+      expect(body.data.refreshToken).not.toBe(old.refreshToken);
+      await testApp.http().get("/api").auth(body.data.accessToken, { type: "bearer" }).expect(200);
+
+      await post("refresh", { refreshToken: old.refreshToken }).expect(401);
+      await post("refresh", { refreshToken: body.data.refreshToken }).expect(200);
+    });
+
+    it("accepts only one of two parallel refreshes", async () => {
+      const { refreshToken } = await login();
+
+      const responses = await Promise.all([
+        post("refresh", { refreshToken }),
+        post("refresh", { refreshToken }),
+      ]);
+
+      expect(responses.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 401]);
+    });
+
+    it("refuses an unknown and an expired token", async () => {
+      await post("refresh", { refreshToken: "unknown" }).expect(401);
+
+      const { refreshToken } = await login();
+      await testApp.dataSource.query(
+        `UPDATE "refresh_tokens" SET "expiresAt" = now() - interval '2 days'`,
+      );
+      await post("refresh", { refreshToken }).expect(401);
+    });
+
+    it("refuses the token of an inactive user", async () => {
+      const { refreshToken } = await login();
+
+      await setActive(false);
+      await post("refresh", { refreshToken }).expect(401);
+      await setActive(true);
+    });
+  });
+
+  describe("logout", () => {
+    it("revokes the token and returns no body", async () => {
+      const { refreshToken } = await login();
+
+      const response = await post("logout", { refreshToken }).expect(204);
+      expect(response.text).toBe("");
+
+      await post("refresh", { refreshToken }).expect(401);
+    });
+
+    it("gives the same answer for an unknown token", async () => {
+      await post("logout", { refreshToken: "unknown" }).expect(204);
+    });
+  });
 });
