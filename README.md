@@ -63,6 +63,7 @@ See `src/modules/users/` for the fullest reference implementation of this patter
 | Formatting              | Prettier + `@trivago/prettier-plugin-sort-imports`                                             |
 | Testing                 | Vitest (unit + e2e, separate configs)                                                          |
 | Fake data               | `@faker-js/faker`                                                                              |
+| Logging                 | `nestjs-pino`: JSON logs with a request id                                                     |
 | Containers              | Docker (multi-stage) + Docker Compose (app, Postgres, Adminer)                                 |
 | CI                      | GitHub Actions (lint, migrations, tests, build, Docker build, migration diff check)            |
 | Git hooks               | Husky + lint-staged + commitlint (Conventional Commits)                                        |
@@ -85,6 +86,8 @@ src/
 │       │   ├── base.orm-entity.ts   # shared id/createdAt/updatedAt columns
 │       │   ├── migrations/
 │       │   └── seeds/               # Seeder interface, Factory base class, glob-based runner
+│       ├── http/                    # configureApp, response envelope, error filter, shared decorators
+│       ├── logging/                 # JSON logger and request id (nestjs-pino)
 │       └── health/                  # /livez and /readyz probes (@nestjs/terminus)
 │
 └── modules/
@@ -217,6 +220,14 @@ Errors have the content type `application/json`. They use the fields of RFC 9457
 ```
 
 The `kind` of a `DomainError` decides the status: `validation` (the default) 400, `unauthorized` 401, `not_found` 404 and `conflict` 409. An unexpected error returns 500 without internal details.
+
+**Logging**
+
+The app writes one JSON object per line to the standard output, in every environment. `LOG_LEVEL` sets the lowest level: `fatal`, `error`, `warn`, `info` (default), `debug`, `trace` or `silent`.
+
+Every request has an id, which is returned in the header `X-Request-Id` and written as `req.id` to all log entries of the request. A client can send its own `X-Request-Id` with 1 to 128 letters, digits, dots, underscores or hyphens. Any other value is replaced by a new UUID.
+
+Request logs contain no bodies, no authorization headers and no cookies. Successful requests to the probes are not logged. With `NODE_ENV=development` the SQL queries are logged too, without their parameters.
 
 **Request protection**
 

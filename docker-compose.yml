@@ -11,6 +11,7 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
       API_PREFIX: ${API_PREFIX:-api}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USERNAME: ${DB_USERNAME:-postgres}

@@ -7,6 +7,7 @@ export default defineConfig({
     include: ["test/**/*.e2e-spec.ts"],
     globals: true,
     environment: "node",
+    env: { LOG_LEVEL: process.env.LOG_LEVEL ?? "error" },
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,

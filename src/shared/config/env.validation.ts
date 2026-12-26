@@ -17,6 +17,7 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(3000),
   API_PREFIX: z.string().default("api"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 
   DB_HOST: z.string().min(1),
   DB_PORT: z.coerce.number().default(5432),

@@ -16,6 +16,7 @@ import httpConfig from "@shared/config/http.config";
 import { DatabaseModule } from "@shared/infrastructure/database/database.module";
 import { HealthModule } from "@shared/infrastructure/health/health.module";
 import { buildThrottlerOptions } from "@shared/infrastructure/http/throttler.config";
+import { LoggingModule } from "@shared/infrastructure/logging/logging.module";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
@@ -34,6 +35,7 @@ import { AppService } from "./app.service";
       },
     }),
     ThrottlerModule.forRootAsync({ inject: [ConfigService], useFactory: buildThrottlerOptions }),
+    LoggingModule,
     DatabaseModule,
     HealthModule,
   ],

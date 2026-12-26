@@ -18,6 +18,10 @@ describe("validateEnv", () => {
     });
   });
 
+  it("uses the default log level", () => {
+    expect(validateEnv(required)).toMatchObject({ LOG_LEVEL: "info" });
+  });
+
   it("uses the default HTTP protection", () => {
     expect(validateEnv(required)).toMatchObject({
       CORS_ORIGINS: "",
@@ -39,6 +43,7 @@ describe("validateEnv", () => {
     ["THROTTLE_TTL_SECONDS", "0"],
     ["THROTTLE_LIMIT", "many"],
     ["TRUST_PROXY_HOPS", "-1"],
+    ["LOG_LEVEL", "verbose"],
   ])("rejects %s=%s", (name, value) => {
     expect(() => validateEnv({ ...required, [name]: value })).toThrow(name);
   });
