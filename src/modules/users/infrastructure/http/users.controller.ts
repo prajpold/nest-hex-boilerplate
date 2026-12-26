@@ -25,6 +25,7 @@ import {
   CurrentUser,
 } from "@shared/infrastructure/http/decorators/current-user.decorator";
 import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
+import { StrictRateLimit } from "@shared/infrastructure/http/decorators/strict-rate-limit.decorator";
 import { PaginationQueryDto } from "@shared/infrastructure/http/dto/pagination.query.dto";
 import { PaginatedResult, PaginationParams } from "@shared/kernel/pagination";
 
@@ -41,6 +42,7 @@ export class UsersController {
   ) {}
 
   @Public()
+  @StrictRateLimit()
   @Post()
   @ApiOperation({ summary: "Register a new user" })
   @ApiDataResponse(RegisteredUserResponseDto, {

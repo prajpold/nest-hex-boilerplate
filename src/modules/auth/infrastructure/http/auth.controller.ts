@@ -10,6 +10,7 @@ import {
   ApiErrorResponse,
 } from "@shared/infrastructure/http/decorators/api-envelope.decorator";
 import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
+import { StrictRateLimit } from "@shared/infrastructure/http/decorators/strict-rate-limit.decorator";
 
 import { LoginRequestDto } from "./dto/login.request.dto";
 import { RefreshTokenRequestDto } from "./dto/refresh-token.request.dto";
@@ -21,6 +22,7 @@ export class AuthController {
   constructor(private readonly commandBus: CommandBus) {}
 
   @Public()
+  @StrictRateLimit()
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Log in and receive access and refresh tokens" })
@@ -32,6 +34,7 @@ export class AuthController {
   }
 
   @Public()
+  @StrictRateLimit()
   @Post("refresh")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Exchange a refresh token for a new pair of tokens" })

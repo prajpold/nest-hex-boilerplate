@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
+import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 
 import { AuthModule } from "@modules/auth/auth.module";
 import { JwtAuthGuard } from "@modules/auth/infrastructure/http/guards/jwt-auth.guard";
@@ -11,8 +12,10 @@ import appConfig from "@shared/config/app.config";
 import authConfig from "@shared/config/auth.config";
 import databaseConfig from "@shared/config/database.config";
 import { validateEnv } from "@shared/config/env.validation";
+import httpConfig from "@shared/config/http.config";
 import { DatabaseModule } from "@shared/infrastructure/database/database.module";
 import { HealthModule } from "@shared/infrastructure/health/health.module";
+import { buildThrottlerOptions } from "@shared/infrastructure/http/throttler.config";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
@@ -24,18 +27,21 @@ import { AppService } from "./app.service";
     PermissionsModule,
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, authConfig],
+      load: [appConfig, databaseConfig, authConfig, httpConfig],
       validate: validateEnv,
       validationOptions: {
         abortEarly: false,
       },
     }),
+    ThrottlerModule.forRootAsync({ inject: [ConfigService], useFactory: buildThrottlerOptions }),
     DatabaseModule,
     HealthModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
+    // The order matters: the rate limit runs before any check of tokens and permissions.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

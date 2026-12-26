@@ -1,6 +1,7 @@
 import { ConfigService } from "@nestjs/config";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, TestingModuleBuilder } from "@nestjs/testing";
+import { ThrottlerStorage } from "@nestjs/throttler";
 import { TypeOrmModuleOptions } from "@nestjs/typeorm";
 import request from "supertest";
 import { DataSource } from "typeorm";
@@ -31,14 +32,24 @@ export interface TestUser {
 }
 
 interface TestAppOptions {
+  /** Keeps the real rate limits. By default nothing is counted, so tests can send many requests. */
+  rateLimits?: boolean;
   override?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
 }
+
+const countlessStorage: ThrottlerStorage = {
+  increment: () =>
+    Promise.resolve({ totalHits: 0, timeToExpire: 0, isBlocked: false, timeToBlockExpire: 0 }),
+};
 
 /**
  * Starts the application with the same HTTP setup as main.ts on the migrated database from the
  * environment. It deletes the users and refresh tokens of this database.
  */
-export async function createTestApp({ override }: TestAppOptions = {}): Promise<TestApp> {
+export async function createTestApp({
+  rateLimits = false,
+  override,
+}: TestAppOptions = {}): Promise<TestApp> {
   const builder = Test.createTestingModule({ imports: [AppModule] })
     // Entity globs make TypeORM load the .ts files with the plain Node.js loader, outside Vitest,
     // which cannot parse decorators. The entities registered by the modules are the same classes.
@@ -53,6 +64,10 @@ export async function createTestApp({ override }: TestAppOptions = {}): Promise<
         retryAttempts: 0,
       }),
     });
+
+  if (!rateLimits) {
+    builder.overrideProvider(ThrottlerStorage).useValue(countlessStorage);
+  }
 
   const moduleRef = await (override?.(builder) ?? builder).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();

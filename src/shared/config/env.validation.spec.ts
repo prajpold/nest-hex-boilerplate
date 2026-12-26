@@ -18,6 +18,31 @@ describe("validateEnv", () => {
     });
   });
 
+  it("uses the default HTTP protection", () => {
+    expect(validateEnv(required)).toMatchObject({
+      CORS_ORIGINS: "",
+      THROTTLE_TTL_SECONDS: 60,
+      THROTTLE_LIMIT: 100,
+      TRUST_PROXY_HOPS: 0,
+    });
+  });
+
+  it("accepts a list of origins", () => {
+    const CORS_ORIGINS = "https://app.example.com, http://localhost:5173";
+
+    expect(validateEnv({ ...required, CORS_ORIGINS })).toMatchObject({ CORS_ORIGINS });
+  });
+
+  it.each([
+    ["CORS_ORIGINS", "*"],
+    ["CORS_ORIGINS", "https://app.example.com/"],
+    ["THROTTLE_TTL_SECONDS", "0"],
+    ["THROTTLE_LIMIT", "many"],
+    ["TRUST_PROXY_HOPS", "-1"],
+  ])("rejects %s=%s", (name, value) => {
+    expect(() => validateEnv({ ...required, [name]: value })).toThrow(name);
+  });
+
   describe.each(["JWT_ACCESS_EXPIRES_IN", "JWT_REFRESH_EXPIRES_IN"])("%s", (name) => {
     it.each(["30s", "12h", "2 days"])("accepts %s", (value) => {
       expect(validateEnv({ ...required, [name]: value })).toMatchObject({ [name]: value });

@@ -1,6 +1,7 @@
 import { Controller, Get, HttpStatus } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from "@nestjs/terminus";
+import { SkipThrottle } from "@nestjs/throttler";
 
 import {
   ApiDataResponse,
@@ -15,6 +16,7 @@ const healthSchema = (details: Record<string, { status: string }>) => ({
 
 @ApiTags("probes")
 @Public()
+@SkipThrottle()
 @Controller()
 export class HealthController {
   constructor(

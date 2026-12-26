@@ -1,5 +1,7 @@
-import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { NestExpressApplication } from "@nestjs/platform-express";
+import helmet from "helmet";
 
 import { PROBE_PATHS } from "@shared/infrastructure/health/probe-paths";
 
@@ -8,9 +10,21 @@ import { ResponseEnvelopeInterceptor } from "./interceptors/response-envelope.in
 import { setupSwagger } from "./swagger.setup";
 
 /** The whole HTTP setup of the application. main.ts and the e2e tests share it. */
-export function configureApp(app: INestApplication): void {
+export function configureApp(app: NestExpressApplication): void {
   const config = app.get(ConfigService);
   const apiPrefix = config.getOrThrow<string>("app.apiPrefix");
+
+  // The number of proxies in front of the app decides which X-Forwarded-For entry is the client.
+  app.set("trust proxy", config.getOrThrow<number>("http.trustProxyHops"));
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        // Without TLS this directive would make browsers load the Swagger assets over HTTPS and fail.
+        directives: { upgradeInsecureRequests: null },
+      },
+    }),
+  );
+  app.enableCors({ origin: config.getOrThrow<string[]>("http.corsOrigins") });
 
   app.setGlobalPrefix(apiPrefix, { exclude: PROBE_PATHS });
   app.useGlobalPipes(

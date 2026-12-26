@@ -218,6 +218,21 @@ Errors have the content type `application/json`. They use the fields of RFC 9457
 
 The `kind` of a `DomainError` decides the status: `validation` (the default) 400, `unauthorized` 401, `not_found` 404 and `conflict` 409. An unexpected error returns 500 without internal details.
 
+**Request protection**
+
+| Variable               | Default | Meaning                                                                                                       |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `CORS_ORIGINS`         | empty   | Comma-separated origins that browsers may call the API from, without a trailing slash. Empty allows no other origin. |
+| `THROTTLE_TTL_SECONDS` | `60`    | Time window of the general rate limit.                                                                        |
+| `THROTTLE_LIMIT`       | `100`   | Requests that one client address may send in the window, counted for all routes together.                     |
+| `TRUST_PROXY_HOPS`     | `0`     | Number of reverse proxies in front of the app.                                                                |
+
+Requests over the limit get 429. Login, token refresh and registration also have a fixed limit of 10 requests per 60 seconds each. The probes are not limited. The counters are kept in memory, so with several instances each one counts separately.
+
+Set `TRUST_PROXY_HOPS` to the exact number of your proxies. With a too small number all clients share the address of the proxy and its limit. With a too large number a client can fake its address in `X-Forwarded-For` and avoid the limit.
+
+`helmet` adds security headers to every response.
+
 ## Working with the Database
 
 - The e2e tests delete all users and refresh tokens of the configured database. Run them on a separate, migrated database, for example with `DB_NAME=nest_hex_boilerplate_test`.
