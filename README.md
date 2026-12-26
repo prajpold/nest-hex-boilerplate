@@ -99,7 +99,7 @@ Guards and decorators live inside the module that owns their concern (`auth/`, `
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24+ (the exact version is in `.node-version`)
 - Docker & Docker Compose
 
 ### Setup
@@ -132,9 +132,11 @@ To run the full stack (including the app) in Docker instead: `docker-compose up 
 | `npm run start`                        | Start the app through the Nest CLI                               |
 | `npm run start:prod`                   | Run the compiled build (`node dist/main`)                        |
 | `npm run lint`                         | Run oxlint (type-aware rules included)                          |
+| `npm run typecheck`                    | Type-check the whole project without emitting files             |
 | `npm run test`                         | Run unit tests (Vitest)                                         |
 | `npm run test:e2e`                     | Run e2e tests (Vitest, separate config, real DB)                |
 | `npm run migration:generate -- <path>` | Generate a migration from entity changes                        |
+| `npm run migration:check`              | Fail when entity changes have no migration (needs a migrated DB) |
 | `npm run migration:run`                | Apply pending migrations                                        |
 | `npm run migration:revert`             | Roll back the last migration                                    |
 | `npm run migration:show`               | List applied/pending migrations                                 |
