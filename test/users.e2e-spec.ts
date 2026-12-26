@@ -59,6 +59,22 @@ describe("Users (e2e)", () => {
     });
   });
 
+  describe("reading the own account", () => {
+    it("returns the own data to a newly registered user", async () => {
+      const { body } = await get("/api/users/me", newUser).expect(200);
+
+      expect(body).toEqual({ data: { id: newUser.id, email: newUser.email, isActive: true } });
+    });
+
+    it("does not give access to the own id through the users:read endpoint", async () => {
+      await get(`/api/users/${newUser.id}`, newUser).expect(403);
+    });
+
+    it("returns 401 without a token", async () => {
+      await testApp.http().get("/api/users/me").expect(401);
+    });
+  });
+
   describe("reading a user", () => {
     it.each(["invalid", "b1749282-e594-4e24-8d8e-8f3bce5ad5d4"])(
       "returns 400 for the id %s",

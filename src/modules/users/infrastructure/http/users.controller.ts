@@ -20,6 +20,10 @@ import {
   ApiErrorResponse,
   ApiPaginatedResponse,
 } from "@shared/infrastructure/http/decorators/api-envelope.decorator";
+import {
+  type AuthenticatedUser,
+  CurrentUser,
+} from "@shared/infrastructure/http/decorators/current-user.decorator";
 import { Public } from "@shared/infrastructure/http/decorators/public.decorator";
 import { PaginationQueryDto } from "@shared/infrastructure/http/dto/pagination.query.dto";
 import { PaginatedResult, PaginationParams } from "@shared/kernel/pagination";
@@ -49,6 +53,17 @@ export class UsersController {
     return {
       id: await this.commandBus.execute(new RegisterUserCommand(dto.email, dto.password)),
     };
+  }
+
+  // Must stay before ":id", which would match "me" first and reject it as an invalid UUID.
+  @Get("me")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get the own account" })
+  @ApiDataResponse(UserResponseDto, { description: "Data of the own account" })
+  @ApiErrorResponse(HttpStatus.UNAUTHORIZED, "Missing or invalid access token")
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, "The account no longer exists")
+  getMe(@CurrentUser() { userId }: AuthenticatedUser): Promise<UserResponseDto> {
+    return this.queryBus.execute(new GetUserByIdQuery(userId));
   }
 
   @RequirePermissions("users:read")

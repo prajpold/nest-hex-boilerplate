@@ -153,6 +153,7 @@ The paths below use the default `API_PREFIX`.
 **Users**
 
 - `POST /api/users` — public. Registers a user and returns its `id` as a string; automatically assigned the default role `user`, which has no permissions.
+- `GET /api/users/me` — requires a valid access token, but no permission. Returns `id`, `email` and `isActive` of the own account.
 - `GET /api/users/:id` — requires `users:read` permission. The id must be a UUID v7, otherwise the response is 400.
 - `GET /api/users?page=&limit=` — requires `users:read` permission. Paginated: `page` starts at 1 (default 1) and `limit` is from 1 to 100 (default 20). Other values return 400.
 
