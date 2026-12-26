@@ -184,7 +184,7 @@ Errors are returned as `application/problem+json` in a flat Problem Details-like
   npm run migration:generate -- src/shared/infrastructure/database/migrations/DescriptiveName
   npm run migration:run
   ```
-- Seeders are auto-discovered by filename pattern (`*.seeder.ts`) anywhere under `src/modules/**` and run in lexicographic path order. The current seeders are `01-roles-permissions.seeder.ts` and `01-users.seeder.ts`.
+- Seeders are auto-discovered by filename pattern (`*.seeder.ts`) anywhere under `src/modules/**` and run in the order of their file names, so the `NN-` prefix controls the order across modules. The path only decides between equal file names. The current seeders are `01-roles-permissions.seeder.ts` and `02-users.seeder.ts`. Seeding is repeatable: roles and permissions are restored to their defined state, and users are added only to an empty table.
 - Use the `Factory<T>` base class (`shared/infrastructure/database/seeds/factory.base.ts`) with `@faker-js/faker` for realistic fake data.
 
 ## Adding a New Module
