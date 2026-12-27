@@ -1,9 +1,9 @@
 import { BullModule, Processor, getQueueToken } from "@nestjs/bullmq";
-import { INestApplicationContext, Logger } from "@nestjs/common";
+import { INestApplicationContext, Logger, Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { Job, Queue, QueueEvents } from "bullmq";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import redisConfig from "@shared/config/redis.config";
 import { JobProcessor } from "@shared/infrastructure/queue/job-processor.base";
@@ -138,5 +138,97 @@ describe("Background jobs (e2e)", () => {
     expect(work).toHaveBeenCalledOnce();
     expect(await inspector.getJobState(running.id!)).toBe("completed");
     expect(await inspector.getJobState(waiting.id!)).toBe("waiting");
+  });
+});
+
+describe("Shutdown with processors in two modules (e2e)", () => {
+  const FIRST_QUEUE = `test-${crypto.randomUUID()}`;
+  const SECOND_QUEUE = `test-${crypto.randomUUID()}`;
+
+  @Processor(FIRST_QUEUE)
+  class FirstProcessor extends JobProcessor {
+    process(job: Job): Promise<unknown> {
+      return work(job);
+    }
+  }
+
+  @Processor(SECOND_QUEUE)
+  class SecondProcessor extends JobProcessor {
+    process(job: Job): Promise<unknown> {
+      return work(job);
+    }
+  }
+
+  @Module({
+    imports: [BullModule.registerQueue({ name: FIRST_QUEUE })],
+    providers: [FirstProcessor],
+  })
+  class FirstModule {}
+
+  @Module({
+    imports: [BullModule.registerQueue({ name: SECOND_QUEUE })],
+    providers: [SecondProcessor],
+  })
+  class SecondModule {}
+
+  let app: INestApplicationContext;
+  let inspectors: Queue[] = [];
+
+  beforeEach(async () => {
+    work.mockReset();
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, load: [redisConfig] }),
+        QueueModule,
+        FirstModule,
+        SecondModule,
+      ],
+    }).compile();
+    app = await moduleRef.init();
+    const { connection } = app.get<Queue>(getQueueToken(FIRST_QUEUE), { strict: false }).opts;
+    inspectors = [FIRST_QUEUE, SECOND_QUEUE].map((name) => new Queue(name, { connection }));
+  });
+
+  afterEach(async () => {
+    await app?.close();
+    for (const inspector of inspectors) {
+      await inspector.obliterate({ force: true });
+      await inspector.close();
+    }
+  });
+
+  // Nest closes the modules one after another, so both orders are checked.
+  it.each([
+    { slow: 0, quick: 1 },
+    { slow: 1, quick: 0 },
+  ])("starts no job in queue $quick while a job in queue $slow ends", async ({ slow, quick }) => {
+    const finish = new Map<string, () => void>();
+    work.mockImplementation(
+      (job) => new Promise<void>((resolve) => finish.set(job.name, () => resolve())),
+    );
+    const slowJob = await inspectors[slow].add("slow", {});
+    const quickJob = await inspectors[quick].add("quick", {});
+    await vi.waitFor(() => expect(work).toHaveBeenCalledTimes(2));
+    const waitingJob = await inspectors[quick].add("waiting", {});
+
+    const closing = app.close();
+    try {
+      // Lets the shutdown reach the workers before a job ends.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      finish.get("quick")!();
+      await vi.waitFor(async () =>
+        expect(await inspectors[quick].getJobState(quickJob.id!)).toBe("completed"),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(work).toHaveBeenCalledTimes(2);
+      expect(await inspectors[quick].getJobState(waitingJob.id!)).toBe("waiting");
+    } finally {
+      finish.forEach((resolve) => resolve());
+      work.mockResolvedValue(undefined);
+      await closing;
+    }
+
+    expect(await inspectors[slow].getJobState(slowJob.id!)).toBe("completed");
   });
 });

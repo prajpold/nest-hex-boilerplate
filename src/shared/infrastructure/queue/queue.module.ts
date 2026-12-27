@@ -1,9 +1,12 @@
 import { BullModule } from "@nestjs/bullmq";
-import { Module } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { DiscoveryModule } from "@nestjs/core";
 import { DefaultJobOptions } from "bullmq";
 
 import { buildRedisOptions } from "@shared/infrastructure/redis/redis.config";
+
+import { WorkerShutdown } from "./worker-shutdown.service";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
 
@@ -15,9 +18,14 @@ const DEFAULT_JOB_OPTIONS: DefaultJobOptions = {
   removeOnFail: { age: 7 * DAY_IN_SECONDS },
 };
 
-/** The connection and the job options of all queues. Modules add theirs with registerQueue. */
+/**
+ * The connection and the job options of all queues. Modules add theirs with registerQueue. It is
+ * global, because every JobProcessor needs WorkerShutdown.
+ */
+@Global()
 @Module({
   imports: [
+    DiscoveryModule,
     BullModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -26,5 +34,7 @@ const DEFAULT_JOB_OPTIONS: DefaultJobOptions = {
       }),
     }),
   ],
+  providers: [WorkerShutdown],
+  exports: [WorkerShutdown],
 })
 export class QueueModule {}
