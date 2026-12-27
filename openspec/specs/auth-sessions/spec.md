@@ -25,6 +25,11 @@ The system SHALL issue an access token and a refresh token to an active user wit
 - **WHEN** an inactive user sends the correct email and password
 - **THEN** the system returns the same 401 error as for wrong credentials
 
+#### Scenario: Response time of an unknown email
+
+- **WHEN** a client sends an unknown email
+- **THEN** the system does the same password hashing work as for a known email with a wrong password
+
 ### Requirement: Separate token purposes
 
 The system SHALL accept only access tokens for access to protected endpoints.

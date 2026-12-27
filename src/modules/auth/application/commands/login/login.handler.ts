@@ -23,16 +23,12 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
     const email = Email.create(command.email);
     const user = await this.userRepository.findByEmail(email);
 
-    if (!user) {
-      throw new InvalidCredentialsError();
-    }
-
     const isValid = await this.passwordHasher.compare(
       command.plainPassword,
-      user.hashedPassword.toString(),
+      user?.hashedPassword.toString() ?? null,
     );
 
-    if (!isValid || !user.active) {
+    if (!user?.active || !isValid) {
       throw new InvalidCredentialsError();
     }
 
