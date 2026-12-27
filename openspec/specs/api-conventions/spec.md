@@ -53,6 +53,11 @@ The system SHALL return every error as JSON in the top-level field error with th
 - **WHEN** a request asks for a resource that does not exist
 - **THEN** the system returns status 404
 
+#### Scenario: Unreadable request body
+
+- **WHEN** a client sends a body that is too large or has an unsupported charset or encoding
+- **THEN** the system returns status 413 for the size and 415 for the charset or encoding
+
 #### Scenario: Unexpected failure
 
 - **WHEN** an unexpected error occurs while a request is handled

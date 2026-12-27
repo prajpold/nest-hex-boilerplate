@@ -101,6 +101,21 @@ describe("Response envelope (e2e)", () => {
       await testApp.http().post("/api/users").type("application/json").send('{"email":'),
       400,
     );
+    expectError(
+      await testApp
+        .http()
+        .post("/api/users")
+        .send({ email: "a".repeat(200 * 1024) }),
+      413,
+    );
+    expectError(
+      await testApp
+        .http()
+        .post("/api/users")
+        .set("Content-Type", "application/json; charset=unknown")
+        .send("{}"),
+      415,
+    );
     expectError(await testApp.http().get("/api/users"), 401);
     expectError(await get("/api/users", newUser), 403);
     expectError(await get("/api/users/0198a7d7-51c9-7000-8000-000000000000", viewer), 404);

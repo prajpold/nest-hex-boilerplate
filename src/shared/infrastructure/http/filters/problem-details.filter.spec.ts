@@ -72,6 +72,32 @@ describe("ProblemDetailsFilter", () => {
     });
   });
 
+  it("keeps the status and message of a client error raised by Express middleware", () => {
+    const body = handle(
+      Object.assign(new Error("request entity too large"), {
+        name: "PayloadTooLargeError",
+        status: 413,
+        expose: true,
+      }),
+    );
+
+    expect(response.status).toHaveBeenCalledWith(413);
+    expect(body).toMatchObject({
+      error: { title: "PayloadTooLargeError", status: 413, detail: "request entity too large" },
+    });
+    expect(Logger.prototype.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is not exposed", { status: 403, expose: false }],
+    ["has a server status", { status: 503, expose: true }],
+  ])("hides the details of an error that %s", (_, properties) => {
+    const body = handle(Object.assign(new Error("internal secret"), properties));
+
+    expect(response.status).toHaveBeenCalledWith(500);
+    expect(body).toMatchObject({ error: { detail: "An unexpected error occurred" } });
+  });
+
   it("hides the details of an unknown error", () => {
     const body = handle(new Error("password authentication failed for user postgres"));
 

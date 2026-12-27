@@ -18,6 +18,21 @@ const STATUS_BY_KIND: Record<DomainErrorKind, HttpStatus> = {
   conflict: HttpStatus.CONFLICT,
 };
 
+interface ExposedClientError extends Error {
+  status: number;
+  expose: true;
+}
+
+/** Express middleware, such as the body parser, reports client errors this way (http-errors). */
+const isExposedClientError = (exception: unknown): exception is ExposedClientError => {
+  if (!(exception instanceof Error)) {
+    return false;
+  }
+
+  const { status, expose } = exception as Partial<ExposedClientError>;
+  return expose === true && typeof status === "number" && status >= 400 && status < 500;
+};
+
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
@@ -69,6 +84,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         title: exception.constructor.name,
         detail: Array.isArray(detail) ? detail.join(", ") : detail,
       };
+    }
+
+    if (isExposedClientError(exception)) {
+      return { status: exception.status, title: exception.name, detail: exception.message };
     }
 
     return {
