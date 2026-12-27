@@ -8,6 +8,7 @@ export class RefreshTokenOrmEntity extends BaseOrmEntity {
   @Column()
   userId!: string;
 
+  @Index({ unique: true })
   @Column()
   tokenHash!: string;
 

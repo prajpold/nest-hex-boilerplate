@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
-import { TypeOrmModule } from "@nestjs/typeorm";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 
 import { AuthModule } from "@modules/auth/auth.module";
 import { JwtAuthGuard } from "@modules/auth/infrastructure/http/guards/jwt-auth.guard";
@@ -12,8 +12,11 @@ import appConfig from "@shared/config/app.config";
 import authConfig from "@shared/config/auth.config";
 import databaseConfig from "@shared/config/database.config";
 import { validateEnv } from "@shared/config/env.validation";
-import { buildTypeOrmOptions } from "@shared/infrastructure/database/typeorm.config";
+import httpConfig from "@shared/config/http.config";
+import { DatabaseModule } from "@shared/infrastructure/database/database.module";
 import { HealthModule } from "@shared/infrastructure/health/health.module";
+import { buildThrottlerOptions } from "@shared/infrastructure/http/throttler.config";
+import { LoggingModule } from "@shared/infrastructure/logging/logging.module";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
@@ -25,21 +28,22 @@ import { AppService } from "./app.service";
     PermissionsModule,
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, authConfig],
+      load: [appConfig, databaseConfig, authConfig, httpConfig],
       validate: validateEnv,
       validationOptions: {
         abortEarly: false,
       },
     }),
-    TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => buildTypeOrmOptions(configService),
-    }),
+    ThrottlerModule.forRootAsync({ inject: [ConfigService], useFactory: buildThrottlerOptions }),
+    LoggingModule,
+    DatabaseModule,
     HealthModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
+    // The order matters: the rate limit runs before any check of tokens and permissions.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

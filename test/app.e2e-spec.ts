@@ -1,27 +1,40 @@
-import { INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
-import request from "supertest";
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { AppModule } from "~/src/app.module";
+import { TestApp, createTestApp } from "./support/test-app";
 
-describe("AppController (e2e)", () => {
-  let app: INestApplication;
+describe("Application (e2e)", () => {
+  let testApp: TestApp;
 
-  beforeEach(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    testApp = await createTestApp();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterAll(async () => {
+    await testApp?.close();
   });
 
-  it("/ (GET)", () => {
-    return request(app.getHttpServer()).get("/").expect(200);
+  it("GET /api without a token returns 401 in the error format", async () => {
+    const response = await testApp.http().get("/api").expect(401);
+
+    expect(response.body).toEqual({
+      error: {
+        type: "about:blank",
+        title: "UnauthorizedException",
+        status: 401,
+        detail: "Unauthorized",
+        instance: "/api",
+      },
+    });
+  });
+
+  it("serves the probes without the prefix", async () => {
+    await testApp.http().get("/readyz").expect(200);
+    await testApp.http().get("/api/readyz").expect(404);
+  });
+
+  it("serves the Swagger pages under the prefix", async () => {
+    const response = await testApp.http().get("/api/docs").expect(200);
+
+    expect(response.text).toContain("swagger-ui");
   });
 });

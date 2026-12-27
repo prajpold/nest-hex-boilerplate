@@ -1,21 +1,36 @@
 import { Injectable } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { QueryFailedError, Repository } from "typeorm";
 
+import { UserAlreadyExistsError } from "@modules/users/domain/errors/user-already-exists.error";
 import { User } from "@modules/users/domain/models/user.aggregate";
 import { UserRepository } from "@modules/users/domain/ports/user.repository";
 import { Email } from "@modules/users/domain/value-objects/email.vo";
+import { TypeOrmTransactionRunner } from "@shared/infrastructure/database/typeorm-transaction-runner.adapter";
 import { PaginationParams } from "@shared/kernel/pagination";
 
 import { UserMapper } from "./user.mapper";
 import { UserOrmEntity } from "./user.orm-entity";
 
+/** SQLSTATE of PostgreSQL */
+const UNIQUE_VIOLATION = "23505";
+
 @Injectable()
 export class UserTypeOrmRepository implements UserRepository {
-  constructor(@InjectRepository(UserOrmEntity) private readonly repo: Repository<UserOrmEntity>) {}
+  constructor(private readonly transactionRunner: TypeOrmTransactionRunner) {}
+
+  private get repo(): Repository<UserOrmEntity> {
+    return this.transactionRunner.manager.getRepository(UserOrmEntity);
+  }
 
   async save(user: User): Promise<void> {
-    await this.repo.save(UserMapper.toOrm(user));
+    try {
+      await this.repo.save(UserMapper.toOrm(user));
+    } catch (error) {
+      if (this.isEmailTaken(error)) {
+        throw new UserAlreadyExistsError(user.userEmail.toString());
+      }
+      throw error;
+    }
   }
 
   async findById(id: string): Promise<User | null> {
@@ -36,5 +51,18 @@ export class UserTypeOrmRepository implements UserRepository {
     });
 
     return { users: rows.map((row) => UserMapper.toDomain(row)), total };
+  }
+
+  private isEmailTaken(error: unknown): boolean {
+    if (!(error instanceof QueryFailedError)) {
+      return false;
+    }
+
+    const { code, constraint } = error.driverError as { code?: string; constraint?: string };
+    const emailConstraint = this.repo.metadata.uniques.find(({ columns }) =>
+      columns.some(({ propertyName }) => propertyName === "email"),
+    );
+
+    return code === UNIQUE_VIOLATION && constraint === emailConstraint?.name;
   }
 }

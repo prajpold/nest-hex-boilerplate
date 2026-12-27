@@ -1,11 +1,7 @@
 import { INestApplication } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 
-export function setupSwagger(app: INestApplication, isProduction: boolean): void {
-  if (isProduction) {
-    return;
-  }
-
+export function setupSwagger(app: INestApplication, apiPrefix: string): void {
   const config = new DocumentBuilder()
     .setTitle("Nest Hex Boilerplate API")
     .setDescription("Hexagonal architecture + CQRS NestJS boilerplate")
@@ -14,5 +10,5 @@ export function setupSwagger(app: INestApplication, isProduction: boolean): void
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api/docs", app, document);
+  SwaggerModule.setup(`${apiPrefix}/docs`, app, document);
 }

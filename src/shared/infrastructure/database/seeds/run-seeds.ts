@@ -8,11 +8,17 @@ import { Seeder } from "./seeder.interface";
 
 type SeederConstructor = new () => Seeder;
 
+const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The NN- prefix of the file name sets the order across modules. The path only breaks ties. */
+const compareSeederFiles = (a: string, b: string): number =>
+  compareStrings(path.basename(a), path.basename(b)) || compareStrings(a, b);
+
 async function discoverSeeders(): Promise<SeederConstructor[]> {
   const pattern = path
     .join(__dirname, "../../../../modules/**/*.seeder.{ts,js}")
     .replace(/\\/g, "/");
-  const files = (await fg(pattern, { absolute: true })).sort(); // alfabetycznie — patrz konwencja niżej
+  const files = (await fg(pattern, { absolute: true })).sort(compareSeederFiles);
 
   const seederClasses: SeederConstructor[] = [];
 

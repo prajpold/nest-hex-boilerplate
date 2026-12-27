@@ -9,5 +9,62 @@
     "import/no-cycle": "error",
     "no-restricted-imports": ["error", { "patterns": ["../**"] }]
   },
+  "overrides": [
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["../**"] },
+              { "group": ["@modules/**"], "message": "shared must not depend on a module." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/*/domain/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["../**"] },
+              {
+                "group": [
+                  "@nestjs/common",
+                  "@nestjs/swagger",
+                  "@nestjs/typeorm",
+                  "typeorm",
+                  "**/application/**",
+                  "**/infrastructure/**"
+                ],
+                "message": "The domain layer must not depend on frameworks or outer layers."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/*/application/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["../**"] },
+              {
+                "group": ["@nestjs/swagger", "@nestjs/typeorm", "typeorm", "**/infrastructure/**"],
+                "message": "The application layer must not depend on HTTP or persistence."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "ignorePatterns": ["dist", "node_modules"]
 }

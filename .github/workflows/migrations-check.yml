@@ -2,7 +2,7 @@ name: Migrations Check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [master]
 
 jobs:
   check-migrations:
@@ -35,7 +35,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .node-version
           cache: npm
 
       - name: Install dependencies
@@ -45,11 +45,4 @@ jobs:
         run: npm run migration:run
 
       - name: Check for pending schema changes
-        run: |
-          npm run migration:generate -- src/shared/infrastructure/database/migrations/CIDiffCheck
-          if [ -f src/shared/infrastructure/database/migrations/*CIDiffCheck.ts ]; then
-            echo "❌ Uncommitted schema changes detected — did you forget to generate a migration?"
-            cat src/shared/infrastructure/database/migrations/*CIDiffCheck.ts
-            exit 1
-          fi
-          echo "✅ No pending schema changes"
+        run: npm run migration:check

@@ -3,7 +3,10 @@ export interface TokenPair {
   refreshToken: string;
 }
 
+export interface GeneratedTokens extends TokenPair {
+  refreshTokenExpiresAt: Date;
+}
+
 export interface TokenGeneratorPort {
-  generateTokenPair(userId: string): TokenPair;
-  verifyAccessToken(token: string): { sub: string } | null;
+  generateTokenPair(userId: string): GeneratedTokens;
 }
