@@ -262,7 +262,7 @@ The cache and the background jobs share one Redis server.
 
 The server must have version 6.2 or newer and run with `maxmemory-policy noeviction`, because BullMQ breaks when Redis evicts its keys. Turn on persistence too, otherwise a restart of Redis loses the waiting jobs. Compose sets both.
 
-The app starts and handles requests also when Redis is not available: the cache then behaves like an empty one and logs warnings. Only adding a job waits until Redis is back.
+The app starts and handles requests also when Redis is not available: the cache then behaves like an empty one and logs warnings. Only adding a job waits until Redis is back, and fails when the outage lasts for several minutes.
 
 By default a job gets 3 attempts with a growing delay. Completed jobs are kept for 24 hours and at most 1000 of them, failed ones for 7 days. Every failed attempt is logged without the job data. During a normal shutdown the app finishes the running jobs first, so give it enough time before you kill it.
 

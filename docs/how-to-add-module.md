@@ -238,10 +238,10 @@ Register the queue, the adapter and the processor in the module. `WELCOME_EMAIL_
 export class UsersModule {}
 ```
 
-`JobProcessor` logs failed attempts and finishes the running job before the app stops. The default job options (3 attempts, removal of finished jobs) are in `QueueModule`. Override them in `registerQueue` or in `queue.add`.
+`JobProcessor` logs failed attempts and finishes the running jobs before the app stops. The default job options (3 attempts, removal of finished jobs) are in `QueueModule`. Override them in `registerQueue` or in `queue.add`.
 
 - **Add jobs after the transaction commits**, so after `transactionRunner.run()`, never inside it. Otherwise a worker can start before the data is visible, or run for data that was rolled back. When the process stops between the commit and adding the job, the job is lost.
 - **Make jobs safe to repeat.** A job runs again after a failure, and also when a worker stops in the middle of it.
 - **Put no secrets in the job data**, and no more personal data than needed. It stays in Redis in plain text for up to 7 days after a failure. Pass ids and load the rest in the command. The message of an error is logged and stored too.
-- **Adding a job waits when Redis is down**, until the connection is back, and so does the request that adds it.
+- **Adding a job waits when Redis is down**, and so does the request that adds it. When the connection does not come back within about 4 minutes, `queue.add` can reject with `MaxRetriesPerRequestError`. The transaction is already committed then, so decide in the caller whether to log the error or to report it.
 - Workers share the process with the API, so a CPU-heavy job slows down requests.
