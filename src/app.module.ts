@@ -19,6 +19,7 @@ import { DatabaseModule } from "@shared/infrastructure/database/database.module"
 import { HealthModule } from "@shared/infrastructure/health/health.module";
 import { buildThrottlerOptions } from "@shared/infrastructure/http/throttler.config";
 import { LoggingModule } from "@shared/infrastructure/logging/logging.module";
+import { QueueModule } from "@shared/infrastructure/queue/queue.module";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
@@ -40,6 +41,7 @@ import { AppService } from "./app.service";
     LoggingModule,
     DatabaseModule,
     CacheModule,
+    QueueModule,
     HealthModule,
   ],
   controllers: [AppController],
