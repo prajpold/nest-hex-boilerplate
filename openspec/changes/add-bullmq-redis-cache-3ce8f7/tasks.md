@@ -13,5 +13,5 @@
 
 ## 2. Verification
 
-- [ ] 2.1 npm run lint, npm run typecheck, npm run test, npm run test:e2e and npm run build pass with PostgreSQL and Redis running
-- [ ] 2.2 after Redis is stopped, the running application still handles registration and login, both probes return 200, and the application stops cleanly on SIGTERM
+- [x] 2.1 npm run lint, npm run typecheck, npm run test, npm run test:e2e and npm run build pass with PostgreSQL and Redis running
+- [x] 2.2 after Redis is stopped, the running application still handles registration and login, both probes return 200, and the application stops cleanly on SIGTERM
