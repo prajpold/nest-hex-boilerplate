@@ -8,6 +8,7 @@ describe("validateEnv", () => {
     DB_USERNAME: "postgres",
     DB_PASSWORD: "postgres",
     DB_NAME: "test",
+    REDIS_HOST: "localhost",
     JWT_SECRET: "a-secret-that-has-at-least-32-characters",
   };
 
@@ -31,6 +32,14 @@ describe("validateEnv", () => {
     });
   });
 
+  it("uses the default Redis port and no password", () => {
+    expect(validateEnv(required)).toMatchObject({ REDIS_PORT: 6379, REDIS_PASSWORD: "" });
+  });
+
+  it("rejects a missing REDIS_HOST", () => {
+    expect(() => validateEnv({ ...required, REDIS_HOST: undefined })).toThrow("REDIS_HOST");
+  });
+
   it("accepts a list of origins", () => {
     const CORS_ORIGINS = "https://app.example.com, http://localhost:5173";
 
@@ -38,6 +47,10 @@ describe("validateEnv", () => {
   });
 
   it.each([
+    ["REDIS_HOST", ""],
+    ["REDIS_PORT", "0"],
+    ["REDIS_PORT", "65536"],
+    ["REDIS_PORT", "6379.5"],
     ["CORS_ORIGINS", "*"],
     ["CORS_ORIGINS", "https://app.example.com/"],
     ["THROTTLE_TTL_SECONDS", "0"],
