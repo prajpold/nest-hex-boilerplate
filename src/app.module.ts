@@ -14,6 +14,7 @@ import databaseConfig from "@shared/config/database.config";
 import { validateEnv } from "@shared/config/env.validation";
 import httpConfig from "@shared/config/http.config";
 import redisConfig from "@shared/config/redis.config";
+import { CacheModule } from "@shared/infrastructure/cache/cache.module";
 import { DatabaseModule } from "@shared/infrastructure/database/database.module";
 import { HealthModule } from "@shared/infrastructure/health/health.module";
 import { buildThrottlerOptions } from "@shared/infrastructure/http/throttler.config";
@@ -38,6 +39,7 @@ import { AppService } from "./app.service";
     ThrottlerModule.forRootAsync({ inject: [ConfigService], useFactory: buildThrottlerOptions }),
     LoggingModule,
     DatabaseModule,
+    CacheModule,
     HealthModule,
   ],
   controllers: [AppController],
