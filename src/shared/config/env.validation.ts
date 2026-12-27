@@ -25,6 +25,10 @@ export const envSchema = z.object({
   DB_PASSWORD: z.string().min(1),
   DB_NAME: z.string().min(1),
 
+  REDIS_HOST: z.string().min(1),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
+  REDIS_PASSWORD: z.string().default(""),
+
   JWT_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: lifetime.default("15m"),
   JWT_REFRESH_EXPIRES_IN: lifetime.default("7d"),

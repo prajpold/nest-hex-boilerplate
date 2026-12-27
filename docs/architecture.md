@@ -49,3 +49,23 @@ Ports that cross this module boundary (e.g. `RoleAssignerPort.assignDefaultRole(
 There is no ratified RFC for success response shapes (unlike errors, where RFC 9457 is a real IETF standard). The closest formal alternatives — JSON:API, HAL — are either heavier than needed for this project or still an unratified Internet Draft. This boilerplate uses a minimal, symmetric envelope: `{ data }` for a single resource, `{ data, meta }` with `page`, `limit`, `totalItems` and `totalPages` for paginated lists, and `{ error }` for failures — so a client only ever branches on one top-level key, never on response shape. This deliberately departs from strict RFC 9457 compliance (which expects a flat top-level object, not one nested under `error`) in favor of that symmetry.
 
 A global interceptor adds `data` and `meta`, so controllers return plain values and a new endpoint cannot forget the envelope. It recognizes a paginated list by the `PaginatedResult` class, not by field names, so a resource that has its own `data` field is still wrapped. The global exception filter adds `error` and sends it as `application/json`, because `application/problem+json` requires the flat object. Responses with status 204, streamed files and the Swagger pages have no envelope.
+
+## One Redis server for the cache and the queues
+
+The cache and BullMQ share one Redis database and are separated by the key prefixes `cache:` and `bull:`. One server is the simplest setup to run, and a project that outgrows it can split them later, because both take their connection from `buildRedisOptions`.
+
+The price is that the settings must suit the stricter user. BullMQ breaks when Redis evicts its keys, so the server runs with `maxmemory-policy noeviction`. A full Redis then rejects writes instead of dropping old cache entries. This is why `Cache.set` requires a lifetime and finished jobs are removed by default.
+
+Use cases depend on neither library. The cache is a small port with a Redis adapter instead of `@nestjs/cache-manager`, so the project keeps one Redis client library. There is no generic queue port: a module defines its own outbound port, named after the use case, and its adapter adds the BullMQ job. oxlint rejects imports of `bullmq`, `@nestjs/bullmq` and `ioredis` in `domain/` and `application/`.
+
+## The cache fails open
+
+When Redis is down or does not answer within 1 second, `get` returns `undefined`, `set` and `delete` do nothing, and a warning is logged. A cache only makes requests faster, so its outage must not break them. For the same reason `/readyz` does not check Redis.
+
+The trade-off is that a failed `delete` leaves the old value until its lifetime ends. Choose lifetimes that make this acceptable, and do not cache data that must change at once, such as permissions.
+
+## Workers run in the API process
+
+Every instance of the API also runs the workers. This needs no second entry point, container or deployment, which fits a boilerplate. The trade-off is that a CPU-heavy job blocks the event loop and slows down the requests of its instance. Move such jobs to a separate process.
+
+BullMQ does not log failed jobs, and `@nestjs/bullmq` closes the workers in the same shutdown phase as the database connection, so a running job could lose its database. The base class `JobProcessor` solves both: it logs every failed attempt and worker error, and waits for the running jobs in `onModuleDestroy`, which runs earlier. Nest calls this hook module by module, so the first processor closes the workers of all modules through `WorkerShutdown`. No worker then starts a new job while another one finishes.

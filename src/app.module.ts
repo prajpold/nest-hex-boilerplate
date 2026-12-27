@@ -13,10 +13,13 @@ import authConfig from "@shared/config/auth.config";
 import databaseConfig from "@shared/config/database.config";
 import { validateEnv } from "@shared/config/env.validation";
 import httpConfig from "@shared/config/http.config";
+import redisConfig from "@shared/config/redis.config";
+import { CacheModule } from "@shared/infrastructure/cache/cache.module";
 import { DatabaseModule } from "@shared/infrastructure/database/database.module";
 import { HealthModule } from "@shared/infrastructure/health/health.module";
 import { buildThrottlerOptions } from "@shared/infrastructure/http/throttler.config";
 import { LoggingModule } from "@shared/infrastructure/logging/logging.module";
+import { QueueModule } from "@shared/infrastructure/queue/queue.module";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
@@ -28,7 +31,7 @@ import { AppService } from "./app.service";
     PermissionsModule,
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, authConfig, httpConfig],
+      load: [appConfig, databaseConfig, authConfig, httpConfig, redisConfig],
       validate: validateEnv,
       validationOptions: {
         abortEarly: false,
@@ -37,6 +40,8 @@ import { AppService } from "./app.service";
     ThrottlerModule.forRootAsync({ inject: [ConfigService], useFactory: buildThrottlerOptions }),
     LoggingModule,
     DatabaseModule,
+    CacheModule,
+    QueueModule,
     HealthModule,
   ],
   controllers: [AppController],

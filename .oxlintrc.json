@@ -34,9 +34,12 @@
               { "group": ["../**"] },
               {
                 "group": [
+                  "@nestjs/bullmq",
                   "@nestjs/common",
                   "@nestjs/swagger",
                   "@nestjs/typeorm",
+                  "bullmq",
+                  "ioredis",
                   "typeorm",
                   "**/application/**",
                   "**/infrastructure/**"
@@ -57,8 +60,16 @@
             "patterns": [
               { "group": ["../**"] },
               {
-                "group": ["@nestjs/swagger", "@nestjs/typeorm", "typeorm", "**/infrastructure/**"],
-                "message": "The application layer must not depend on HTTP or persistence."
+                "group": [
+                  "@nestjs/bullmq",
+                  "@nestjs/swagger",
+                  "@nestjs/typeorm",
+                  "bullmq",
+                  "ioredis",
+                  "typeorm",
+                  "**/infrastructure/**"
+                ],
+                "message": "The application layer must not depend on HTTP, persistence, queues or Redis."
               }
             ]
           }

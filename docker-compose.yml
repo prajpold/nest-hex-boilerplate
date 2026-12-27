@@ -17,6 +17,9 @@ services:
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-nest_hex_boilerplate}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET}
       JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
@@ -26,6 +29,8 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/readyz"]
@@ -52,6 +57,33 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:8-alpine
+    container_name: nest-hex-redis
+    restart: unless-stopped
+    # BullMQ needs noeviction: it breaks when Redis evicts its keys. An empty password turns the login off.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:-}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
+    # Only this machine can connect, because by default Redis has no password.
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      # redis-cli ends with 0 also when the server answers with an error.
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   adminer:
     image: adminer:latest
     container_name: nest-hex-adminer
@@ -64,3 +96,4 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:

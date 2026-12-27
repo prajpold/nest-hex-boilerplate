@@ -1,6 +1,6 @@
 # nest-hex-boilerplate
 
-A batteries-included NestJS template — hexagonal architecture, CQRS, TypeORM, JWT auth, RBAC, Docker, CI/CD.
+A batteries-included NestJS template — hexagonal architecture, CQRS, TypeORM, JWT auth, RBAC, background jobs, caching, Docker, CI/CD.
 
 Meant to be used as a GitHub template repository — a starting point for new backend projects, not a finished product in itself.
 
@@ -54,6 +54,8 @@ See `src/modules/users/` for the fullest reference implementation of this patter
 | CQRS                    | `@nestjs/cqrs`                                                                              |
 | Database                | PostgreSQL                                                                                  |
 | ORM                     | TypeORM (Data Mapper pattern — no Active Record)                                            |
+| Background jobs         | BullMQ (`@nestjs/bullmq`) on Redis, with workers in the API process                         |
+| Cache                   | Redis (`ioredis`) behind an own `Cache` port                                                |
 | Auth                    | JWT access tokens (`@nestjs/jwt`, `@nestjs/passport`), opaque refresh tokens hashed at rest |
 | Authorization           | Custom RBAC (`permissions` module): roles <-> permissions, `resource:action` convention     |
 | Env config & validation | `@nestjs/config` + Zod                                                                      |
@@ -64,7 +66,7 @@ See `src/modules/users/` for the fullest reference implementation of this patter
 | Testing                 | Vitest (unit + e2e, separate configs)                                                       |
 | Fake data               | `@faker-js/faker`                                                                           |
 | Logging                 | `nestjs-pino`: JSON logs with a request id                                                  |
-| Containers              | Docker (multi-stage) + Docker Compose (app, Postgres, Adminer)                              |
+| Containers              | Docker (multi-stage) + Docker Compose (app, Postgres, Redis, Adminer)                       |
 | CI                      | GitHub Actions (lint, migrations, tests, build, Docker build, migration diff check)         |
 | Git hooks               | Husky + lint-staged + commitlint (Conventional Commits)                                     |
 
@@ -77,9 +79,9 @@ src/
 │
 ├── shared/                          # cross-cutting code, must never depend on a specific module
 │   ├── domain/                      # entity, value-object, event and error base classes
-│   ├── application/ports/           # ports shared by the use cases of all modules (TransactionRunner)
+│   ├── application/ports/           # ports shared by the use cases of all modules (TransactionRunner, Cache)
 │   ├── kernel/                      # API-response types and pagination helpers
-│   ├── config/                      # namespaced env configs (app, database, auth, http) + Zod schema
+│   ├── config/                      # namespaced env configs (app, database, redis, auth, http) + Zod schema
 │   └── infrastructure/
 │       ├── database/
 │       │   ├── data-source.ts       # DataSource for TypeORM CLI (migrations)
@@ -87,6 +89,9 @@ src/
 │       │   ├── base.orm-entity.ts   # shared id/createdAt/updatedAt columns
 │       │   ├── migrations/
 │       │   └── seeds/               # Seeder interface, Factory base class, glob-based runner
+│       ├── redis/                   # Redis connection options shared by the cache and the queues
+│       ├── cache/                   # Redis adapter of the Cache port
+│       ├── queue/                   # BullMQ setup, default job options and the JobProcessor base class
 │       ├── http/                    # configureApp, response envelope, error filter, shared decorators
 │       ├── logging/                 # JSON logger and request id (nestjs-pino)
 │       └── health/                  # /livez and /readyz probes (@nestjs/terminus)
@@ -116,7 +121,7 @@ npm install
 cp .env.example .env
 # adjust values in .env if needed — JWT_SECRET must be at least 32 characters
 
-docker-compose up -d postgres adminer   # start just the DB for local dev
+docker-compose up -d postgres redis adminer   # start just the DB and Redis for local dev
 npm run migration:run
 npm run seed:run
 
@@ -138,7 +143,7 @@ To run the full stack (including the app) in Docker instead: `docker-compose up 
 | `npm run lint`                         | Run oxlint (type-aware rules included)                           |
 | `npm run typecheck`                    | Type-check the whole project without emitting files              |
 | `npm run test`                         | Run unit tests (Vitest)                                          |
-| `npm run test:e2e`                     | Run e2e tests (Vitest, separate config, real DB)                 |
+| `npm run test:e2e`                     | Run e2e tests (Vitest, separate config, real DB and Redis)       |
 | `npm run migration:generate -- <path>` | Generate a migration from entity changes                         |
 | `npm run migration:check`              | Fail when entity changes have no migration (needs a migrated DB) |
 | `npm run migration:run`                | Apply pending migrations                                         |
@@ -188,7 +193,7 @@ WHERE u.email = 'user@example.com' AND r.name = 'viewer';
 Both are public and stay at the root, outside `API_PREFIX`.
 
 - `GET /livez` — tells whether the process runs. It checks no dependencies. Use it as the liveness probe, where a failure restarts the instance: a database outage must not restart healthy instances.
-- `GET /readyz` — tells whether the instance can handle requests. It checks the database and returns 503 when the database is not available. Use it as the readiness probe, where a failure only stops the traffic. The Docker and Compose health checks use it too.
+- `GET /readyz` — tells whether the instance can handle requests. It checks the database and returns 503 when the database is not available. It does not check Redis, because no endpoint needs it. Add the check when your endpoints depend on a queue. Use it as the readiness probe, where a failure only stops the traffic. The Docker and Compose health checks use it too.
 
 **Other**
 
@@ -245,8 +250,27 @@ Set `TRUST_PROXY_HOPS` to the exact number of your proxies. With a too small num
 
 `helmet` adds security headers to every response.
 
+**Redis**
+
+The cache and the background jobs share one Redis server.
+
+| Variable         | Default  | Meaning                                                              |
+| ---------------- | -------- | -------------------------------------------------------------------- |
+| `REDIS_HOST`     | required | Host of the server. The app does not start without this variable.    |
+| `REDIS_PORT`     | `6379`   | Port of the server.                                                  |
+| `REDIS_PASSWORD` | empty    | Password of the server. Empty means that the server has no password. |
+
+The server must have version 6.2 or newer and run with `maxmemory-policy noeviction`, because BullMQ breaks when Redis evicts its keys. Turn on persistence too, otherwise a restart of Redis loses the waiting jobs. Compose sets both.
+
+The app starts and handles requests also when Redis is not available: the cache then behaves like an empty one and logs warnings. Only adding a job waits until Redis is back, and fails when the outage lasts for several minutes.
+
+By default a job gets 3 attempts with a growing delay. Completed jobs are kept for 24 hours and at most 1000 of them, failed ones for 7 days. Every failed attempt is logged without the job data. During a normal shutdown the app finishes the running jobs first, so give it enough time before you kill it.
+
+See `docs/how-to-add-module.md` for examples of a cached query and a job.
+
 ## Working with the Database
 
+- The e2e tests need PostgreSQL and Redis. In Redis they remove only their own keys.
 - The e2e tests delete all users and refresh tokens of the configured database. Run them on a separate, migrated database, for example with `DB_NAME=nest_hex_boilerplate_test`.
 - **Never** use `synchronize: true`. All schema changes go through migrations.
 - TypeORM discovers entities and migrations through glob patterns configured in `data-source.ts` and `typeorm.config.ts`.
@@ -272,14 +296,15 @@ Set `TRUST_PROXY_HOPS` to the exact number of your proxies. With a too small num
 ## Docker
 
 - `Dockerfile` — multi-stage production build (deps → build → prod-deps → runtime), non-root user, healthcheck against `/readyz`.
-- `docker-compose.yml` — `app`, `postgres`, `adminer`. The app connects to `postgres` (the service name) when running in Compose, not `localhost`.
+- `docker-compose.yml` — `app`, `postgres`, `redis`, `adminer`. The app connects to `postgres` and `redis` (the service names) when running in Compose, not `localhost`.
+- Redis in Compose keeps its data in a volume with an append-only file, so jobs survive a restart. It uses `REDIS_PASSWORD` from `.env` as its password, or none when it is empty. Its port is open only on the loopback address of your machine.
 - Migrations are **not** run automatically on container start — run them explicitly (`npm run migration:run` from the host, targeting the exposed Postgres port) before or after bringing the stack up.
 
 ## CI/CD
 
 GitHub Actions (`.github/workflows/`):
 
-- `ci.yml` — lint, type check, migrations, unit + e2e tests (against a real Postgres service container), build, and a Docker build verification.
+- `ci.yml` — lint, type check, migrations, unit + e2e tests (against real Postgres and Redis service containers), build, and a Docker build verification.
 - `migrations-check.yml` — fails the build if entity changes exist without a corresponding migration.
 
 ## Further Reading
