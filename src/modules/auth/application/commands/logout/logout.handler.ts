@@ -14,7 +14,6 @@ export class LogoutHandler implements ICommandHandler<LogoutCommand> {
     private readonly refreshTokenRepository: RefreshTokenRepository,
   ) {}
 
-  /** Does not report an unknown token, so the answer does not reveal whether it existed. */
   async execute({ refreshToken }: LogoutCommand): Promise<void> {
     await this.refreshTokenRepository.revoke(hashRefreshToken(refreshToken));
   }

@@ -32,7 +32,6 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
       user.hashedPassword.toString(),
     );
 
-    // The same error for an inactive user, so the answer does not reveal the state of the account.
     if (!isValid || !user.active) {
       throw new InvalidCredentialsError();
     }
