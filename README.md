@@ -297,7 +297,7 @@ See `docs/how-to-add-module.md` for examples of a cached query and a job.
 
 - `Dockerfile` — multi-stage production build (deps → build → prod-deps → runtime), non-root user, healthcheck against `/readyz`.
 - `docker-compose.yml` — `app`, `postgres`, `redis`, `adminer`. The app connects to `postgres` and `redis` (the service names) when running in Compose, not `localhost`.
-- Redis in Compose keeps its data in a volume with an append-only file, so jobs survive a restart. It uses `REDIS_PASSWORD` from `.env` as its password, or none when it is empty.
+- Redis in Compose keeps its data in a volume with an append-only file, so jobs survive a restart. It uses `REDIS_PASSWORD` from `.env` as its password, or none when it is empty. Its port is open only on the loopback address of your machine.
 - Migrations are **not** run automatically on container start — run them explicitly (`npm run migration:run` from the host, targeting the exposed Postgres port) before or after bringing the stack up.
 
 ## CI/CD
