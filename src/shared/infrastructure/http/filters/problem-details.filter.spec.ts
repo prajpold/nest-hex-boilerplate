@@ -14,6 +14,7 @@ class KindError extends DomainError {
 }
 
 describe("ProblemDetailsFilter", () => {
+  const logError = vi.spyOn(Logger.prototype, "error");
   const response = { status: vi.fn(), json: vi.fn() };
   const host = {
     switchToHttp: () => ({
@@ -30,7 +31,7 @@ describe("ProblemDetailsFilter", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     response.status.mockReturnValue(response);
-    vi.spyOn(Logger.prototype, "error").mockReturnValue(undefined);
+    logError.mockReturnValue(undefined);
   });
 
   it.each<[DomainErrorKind, HttpStatus]>([
@@ -85,7 +86,7 @@ describe("ProblemDetailsFilter", () => {
     expect(body).toMatchObject({
       error: { title: "PayloadTooLargeError", status: 413, detail: "request entity too large" },
     });
-    expect(Logger.prototype.error).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it.each([
